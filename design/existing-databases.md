@@ -1,13 +1,18 @@
 # Existing databases
 <!--raw-typst <existing-databases> -->
 
-Status: **Implemented** for SQLite. PostgreSQL and MySQL sources follow
-pluggable databases (v1.2.5). The questions under *Open* are not settled.
+Status: **Implemented** for SQLite files and files written by the Turso
+engine (`spec/import.test.ts`). PostgreSQL and MySQL sources follow pluggable
+databases (v1.2.5). The questions under *Open* are not settled.
 
 ## Decision
 
 The `import` command gives an existing SQLite database an SRS API in two
 steps. The source file is only ever opened read-only.
+
+The source is read with the Turso engine, which reads plain SQLite files and
+the files it writes itself. Turso allows column types plain SQLite cannot read,
+such as `uuid`; those files can be imported too.
 
 1. **Schemas.** `import <file.db> --out schemas` writes one schema file per table,
   from the table's columns, primary key, unique constraints and foreign keys,
@@ -50,20 +55,26 @@ bun src/cli.ts serve
 | Table | One schema. Names become snake_case (`Customers` → `customers`). A name SRS already uses (`user`, `key`, …) gets the suffix `_imported`. |
 | Column | One property, snake_case. `owner`, `visibility`, `updated_at`, and `id` when it is not the key, get the suffix `_source`. |
 | Declared type | By SQLite's type affinity rules: names with `INT` → `integer`; `CHAR`, `CLOB`, `TEXT` → `string` (`maxLength` from `VARCHAR(n)`); `REAL`, `FLOA`, `DOUB` → `number`; `BLOB` or no type → bytes (`format: byte`); anything else, such as `NUMERIC` or `DECIMAL`, → `number`, reported. |
+| `UUID` (Turso) | `format: uuid`, stored as SRS stores uuids: 16 bytes. A value that is not a uuid stops the copy. |
+| `JSON`, `JSONB` | A property with no `type`, which keeps any JSON value. Reported, so the schema can be given a shape. |
 | `BOOL…` | `boolean`. |
 | `DATE…`, `…TIME…` | `format: date-time`; text dates are converted to SRS timestamps, read as UTC when they carry no zone. Text that is not a date stops the copy. |
 | `NOT NULL` | `required`. |
 | Literal `DEFAULT` | `default`. Expressions such as `CURRENT_TIMESTAMP` are reported and left out. |
 | Single-column integer or text primary key | `x-primary: true`: the key, kept as is. |
+| Single-column `uuid` primary key | The row's own SRS `id`, keeping its value; reported when the column is not named `id`. |
 | Composite primary key, or none | The table gets SRS's uuid `id`. A composite key's columns become required and unique together. Reported. |
 | `UNIQUE` column or unique index | `x-unique`, or `x-unique-constraints` for several columns. |
-| Single-column foreign key to a table's primary key | A `one` relation, labelled with the target table, with `foreignKey` set to the column and `onDelete` kept. |
+| Single-column foreign key to a table's primary key | A `one` relation, labelled with the target table, with `foreignKey` set to the column and `onDelete` kept. To a `uuid` key, the column is left to the relation, which is `required` when the column is `NOT NULL`. |
 | Other foreign keys | Kept as plain columns. Reported. |
 | Views, triggers, indexes, `CHECK` constraints | Not imported. Reported. |
 
 ## Rows
 
-- Every column keeps its value, converted only for booleans, dates and bytes.
+- Every column keeps its value, converted only for booleans, dates, bytes and
+  uuids. JSON is copied as its text after checking that it parses.
+- Names are compared without case, as SQLite compares them; the Turso engine
+  reports some in lower case.
 - Tables are copied in dependency order, so every foreign key finds its row.
   A table whose rows refer to other rows of the same table must have those
   rows in the order the foreign key needs.

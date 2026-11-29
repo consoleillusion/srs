@@ -39,8 +39,9 @@ Everything with state **Next**, **Later** or **Open** in [Roadmap](#roadmap).
   transport requires TLS, which prevents this; the Noise transport removes the
   gap by design ([Login](#login)).
 - A parent's owner cannot moderate inherited child rows.
-- Only SQLite databases can be imported, and only the embedded SQLite
-  database can be served (v1.2).
+- Only SQLite and Turso database files can be imported, and only those
+  databases can be served, embedded or on Turso Cloud; PostgreSQL and MySQL
+  follow in v1.2.
 - Markdown tables take their column widths from the table shape; the old
   per-table Typst `columns:` settings are not carried over.
 - The branding chapter describes the two logo specimens rather than printing
