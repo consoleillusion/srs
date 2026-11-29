@@ -94,7 +94,7 @@ DELETE /article/:id    delete an article
 ```
 
 ```ts
-import { createSecureClient } from 'srs/client'
+import { createSecureClient } from '@consoleillusion/srs/client'
 const client = createSecureClient({ baseUrl: 'http://10.0.0.5:5734', serverKey: 'srs1:…' })
 await client.login({ username: 'paul', password: '…' })
 const articles = await client.get('/article')

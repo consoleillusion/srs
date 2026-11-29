@@ -9,7 +9,7 @@
  * ```ts
  * // src/pages/api/[...path].ts in an Astro site
  * import schemas from '../../../.srs/schemas.json'
- * import { createHandler } from 'srs/serverless'
+ * import { createHandler } from '@consoleillusion/srs/serverless'
  * const handle = await createHandler({ schemas, basePath: '/api' })
  * export const ALL = ({ request }) => handle(request)
  * ```

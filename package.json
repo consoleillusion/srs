@@ -1,7 +1,13 @@
 {
-  "name": "srs",
+  "name": "@consoleillusion/srs",
   "version": "0.6.10",
   "description": "JSON Schema in, JSON:API server out (Bun, Hono, Turso/SQLite)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/consoleillusion/srs.git"
+  },
+  "homepage": "https://github.com/consoleillusion/srs#readme",
+  "bugs": "https://github.com/consoleillusion/srs/issues",
   "type": "module",
   "bin": {
     "srs": "./src/cli.ts"
@@ -56,5 +62,8 @@
     "@types/bun": "^1.4.4",
     "playwright-core": "1.49",
     "typescript": "^7.0.2"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

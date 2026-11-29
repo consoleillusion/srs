@@ -10,7 +10,7 @@
  *
  * @example Create a client and sign in
  * ```ts
- * import { createResourceServerClient } from 'srs/client'
+ * import { createResourceServerClient } from '@consoleillusion/srs/client'
  *
  * const client = createResourceServerClient({ baseUrl: 'https://api.example.com' })
  * await client.register({ username: 'alice', password: 'correct horse battery staple' })

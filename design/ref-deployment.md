@@ -47,7 +47,7 @@ cleanly on `SIGTERM` (`podman stop`).
 
 ## Serverless, with a remote database
 On a platform with no long-running process and no local disk, such as Vercel,
-SRS runs as a request handler (`srs/serverless`) over a remote Turso database,
+SRS runs as a request handler (`@consoleillusion/srs/serverless`) over a remote Turso database,
 on the bearer transport over the platform's HTTPS (D059).
 
 ```bash
@@ -60,7 +60,7 @@ bun src/cli.ts migrate                   # before each deploy that changes schem
 ```ts
 // In an Astro site: src/pages/api/[...path].ts
 import schemas from '../../../.srs/schemas.json'
-import { createHandler } from 'srs/serverless'
+import { createHandler } from '@consoleillusion/srs/serverless'
 const handle = await createHandler({ schemas, basePath: '/api' })
 export const ALL = ({ request }: { request: Request }) => handle(request)
 ```
