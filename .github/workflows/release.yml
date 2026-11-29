@@ -58,7 +58,7 @@ jobs:
       - name: Download PDF
         uses: actions/download-artifact@v4
         with:
-          name: course-pdf
+          name: design-pdf
           path: dist
 
       - name: Create or update release
