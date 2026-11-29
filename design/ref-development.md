@@ -204,7 +204,7 @@ automatically hide relations that point at them. Hidden resources are absent
 from the catalog, views, queries, mutations, and generic routes.
 
 The `key` table is hidden this way. If you add another hidden table, expose it
-through a dedicated service and route in `src/server/app.ts`, before the generic
+through a dedicated service and route in `src/server/app/index.ts`, before the generic
 `/:type` routes.
 
 ## Server startup
