@@ -43,7 +43,8 @@
     "audit": "bun audit",
     "design": "sh design/build.sh",
     "try": "bun scripts/try.ts",
-    "test:remote": "bun scripts/test-remote.ts"
+    "test:remote": "bun scripts/test-remote.ts",
+    "check:package": "bun scripts/check-package.ts"
   },
   "dependencies": {
     "@apidevtools/json-schema-ref-parser": "^16.0.7",

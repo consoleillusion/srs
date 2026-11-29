@@ -6,6 +6,25 @@ Status: **Implemented**.
 How to run SRS in production: one process, its settings, a reverse proxy,
 backups, and restore.
 
+## From npm
+In a project of its own, SRS is the package `@consoleillusion/srs` (D064) and
+the command is `bunx srs`. From an empty folder:
+
+```bash
+bun init -y
+bun add @consoleillusion/srs
+mkdir schemas                  # one JSON Schema file per table, e.g. schemas/note.yaml
+bunx srs init schemas          # prints OPAQUE_SERVER_SETUP and SRS_SERVER_KEYS
+# put the two printed lines in .env, then:
+bunx srs serve
+```
+
+`scripts/check-package.ts` (`bun run check:package`) runs these steps against
+the package as it would be published, in a new empty folder: it packs the
+package, installs the archive, initialises a schema, starts `bunx srs serve`,
+and registers, writes and reads through `@consoleillusion/srs/client`. CI runs it
+on every push.
+
 ## One process per database
 The database file is locked by the process that opens it. A second process on
 the same file, including the `backup` command, fails to start rather than risk
