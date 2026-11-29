@@ -34,6 +34,16 @@ const usage = `${srs}: JSON Schema in, JSON:API server out
       Copy the rows into the database built from those schemas (after init and
       registering the owner). The server must be stopped.
 
+  ${srs} publish <database> --owner <username> (--from <file.db> | --data <folder>) [--dir .srs] [--file <database>.db] [--no-upload]
+      Build the site's database in a local file and upload it to Turso Cloud
+      as a new database, then print its URL and a new token. The owner is
+      registered with OPAQUE_SERVER_SETUP, which must be the deployed site's;
+      the password comes from SRS_OWNER_PASSWORD. --from copies an SQLite or
+      Turso file as import --data does; --data posts every JSON:API document
+      in the folder, in file-name order, as the owner. A Turso database that
+      is not empty is never replaced. --no-upload builds and checks the file
+      only. Needs the Turso CLI, logged in.
+
   ${srs} console [--port 5735] [--host 127.0.0.1]
       Serve a browser page for using a server: connect with its fingerprint,
       register, log in, and list, create, update and delete resources. Use
@@ -51,9 +61,43 @@ const usage = `${srs}: JSON Schema in, JSON:API server out
       Replace the database (DB_PATH) with a verified backup. Needs the server stopped.
 `
 
+/** Run `publish`, whose `--data` takes a folder, unlike import's. */
+const publishCommand =
+  async () => {
+    const { publish } = await import('./publish.ts')
+    const { positionals, values } =
+      parseArgs(
+        { args: process.argv.slice(3)
+        , allowPositionals: true
+        , options:
+          { owner: { type: 'string' }
+          , from: { type: 'string' }
+          , data: { type: 'string' }
+          , dir: { type: 'string', default: defaultDir }
+          , file: { type: 'string' }
+          , 'no-upload': { type: 'boolean' }
+          }
+        })
+    const [database] = positionals
+    if (!database) throw new Error(`Give publish the Turso database name, e.g. \`${srs} publish techstudy --owner paul --data documents\``)
+    if (!values.owner) throw new Error('publish needs --owner <username>')
+    const password = process.env.SRS_OWNER_PASSWORD
+    if (!password) throw new Error('Set SRS_OWNER_PASSWORD to the password the owner will log in with.')
+    const result =
+      await publish(
+        { database, owner: values.owner, password, from: values.from, data: values.data
+        , dir: values.dir, file: values.file, upload: !values['no-upload'] })
+    if (result.url)
+      console.log(
+        `\nUploaded. Set these where the site is deployed (for example Vercel, Settings, Environment Variables), then redeploy:\n`
+        + `\n  SRS_DATABASE_URL=${result.url}\n  SRS_DATABASE_TOKEN=${result.token}\n`
+        + `\nOPAQUE_SERVER_SETUP must stay the value this was built with. Log in as ${values.owner}.`)
+  }
+
 /** Run the init or serve command named on the command line. */
 const main =
   async () => {
+    if (process.argv[2] === 'publish') return publishCommand()
     const { positionals, values } =
       parseArgs(
         { allowPositionals: true

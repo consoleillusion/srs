@@ -1,0 +1,7 @@
+{ "data":
+  [ { "type": "note", "id": "0190f2b8-4d1f-7a3e-9c2b-5e6f7a8b9c01", "attributes": { "body": "first" }
+    , "relationships": { "tag": { "data": { "type": "tag", "id": "01a1963d-462a-7781-99a0-6245abad7928" } } } }
+  , { "type": "note", "id": "0190f2b8-4d1f-7a3e-9c2b-5e6f7a8b9c02", "attributes": { "body": "second" }
+    , "relationships": { "tag": { "data": { "type": "tag", "id": "01a1963d-462a-7781-99a0-6245abad7929" } } } }
+  ]
+}

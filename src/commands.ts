@@ -48,7 +48,7 @@ export const schemaHash =
   }
 
 /** Read the settings written by init, or fail with the command to run. */
-const readConfig =
+export const readConfig =
   async (dir: string): Promise<ProjectConfig> => {
     let text: string
     try {
