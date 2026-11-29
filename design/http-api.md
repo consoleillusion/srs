@@ -1,7 +1,10 @@
 # HTTP API
 <!--raw-typst <http-api> -->
 
-Status: **Implemented** for both transports.
+Status: **Implemented** for both transports: `src/server/app/crud.ts`,
+`src/server/app/relationships.ts` and `src/server/query.ts`, checked by
+`conformance/http`, `spec/jsonapi.test.ts`, `spec/get.test.ts` and
+`spec/post.test.ts`.
 
 ## Decision
 

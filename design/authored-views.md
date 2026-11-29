@@ -1,7 +1,8 @@
 # Authored views
 <!--raw-typst <authored-views> -->
 
-Status: **Implemented**.
+Status: **Implemented** in `src/db/build/view.ts` and `src/db/views.ts`,
+checked by `spec/unit/db/authored-views.test.ts`.
 
 ## Decision
 

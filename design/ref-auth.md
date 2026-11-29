@@ -1,7 +1,9 @@
 # Authentication routes
 <!--raw-typst <ref-auth> -->
 
-Status: **Implemented**. These are the bearer transport's routes; the Noise
+Status: **Implemented** in `src/auth/routes.ts` and `src/auth/service/`,
+checked by `spec/auth-http.test.ts`, `spec/auth-registration.test.ts` and
+`spec/auth-login.test.ts`. These are the bearer transport's routes; the Noise
 transport uses the routes in [Accounts and login](#accounts) instead.
 
 SRS uses OPAQUE for password-authenticated key exchange and Ed25519 JWKs

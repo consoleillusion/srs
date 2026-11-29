@@ -1,7 +1,10 @@
 # Operations
 <!--raw-typst <operations> -->
 
-Status: **Implemented**.
+Status: **Implemented**: `src/server/http.ts`, `src/server/metrics.ts`,
+`src/auth/limits.ts` and `src/db/backup.ts`, checked by
+`spec/unit/server/http.test.ts`, `spec/unit/server/metrics.test.ts` and
+`spec/unit/db/backup.test.ts`.
 
 ## One process per database
 

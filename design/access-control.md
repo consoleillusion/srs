@@ -2,7 +2,10 @@
 <!--raw-typst <access-control> -->
 
 Status: **Implemented**, including the meaning of `signed` under the Noise
-transport ([Signed requests](#requests)).
+transport ([Signed requests](#requests)): `src/server/scope.ts`,
+`src/db/access.ts` and `src/server/app/guard.ts`, checked by
+`conformance/access`, `spec/access.test.ts`, `spec/sharing.test.ts`,
+`spec/visibility.test.ts`, `spec/inherit.test.ts` and `spec/roles.test.ts`.
 
 ## Decision
 

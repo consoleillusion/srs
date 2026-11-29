@@ -1,7 +1,9 @@
 # Data model
 <!--raw-typst <ref-data-model> -->
 
-Status: **Implemented**.
+Status: **Implemented**: the system schemas in `src/schema/system/` and the
+columns `src/db/build/columns.ts` adds, checked by
+`spec/unit/db/build-schema-output.test.ts`.
 
 Every table in SRS is generated from a JSON Schema. The generator injects
 the default columns, derives relations and join tables, and creates one view per

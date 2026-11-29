@@ -1,7 +1,9 @@
 # Signed requests
 <!--raw-typst <requests> -->
 
-Status: **Implemented** for both transports.
+Status: **Implemented** for both transports: `src/auth/signing.ts` and
+`src/protocol/envelope.ts`, checked by `spec/signing.test.ts`,
+`spec/noise-envelope.test.ts` and `spec/secure-accounts.test.ts`.
 
 ## Decision
 

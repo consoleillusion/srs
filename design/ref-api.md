@@ -1,7 +1,9 @@
 # API reference
 <!--raw-typst <ref-api> -->
 
-Status: **Implemented**. In the Noise transport the same routes and documents
+Status: **Implemented** in `src/server/app/index.ts` and
+`src/server/query.ts`, checked by `conformance/http` and
+`spec/jsonapi.test.ts`. In the Noise transport the same routes and documents
 are carried inside the channel ([Transport](#transport)).
 
 SRS exposes a JSON:API 1.0 layer over Hono. Generic resource routes are

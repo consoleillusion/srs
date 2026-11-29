@@ -2,7 +2,9 @@
 <!--raw-typst <threat-model> -->
 
 Status: **Implemented**: the Noise transport is built to it, and the attack
-tests check each property ([Status and verification](#status)).
+tests check each property ([Status and verification](#status)):
+`conformance/protocol`, `spec/noise-handshake.test.ts`,
+`spec/noise-strict.test.ts` and `spec/authorization-isolation.test.ts`.
 
 ## Deployment assumed
 

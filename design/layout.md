@@ -1,7 +1,8 @@
 # Repository layout
 <!--raw-typst <layout> -->
 
-Status: **Implemented**, except the folders marked *planned*.
+Status: **Implemented**, except the folders marked *planned*. The paths the
+book names are checked by `scripts/check-book.ts`.
 
 ```text
 src/
@@ -20,12 +21,17 @@ src/
   server/          Hono app, transport layer, registry, queries, mutations
     app/             routes, guard, CRUD and relationship handlers
     mutations/       write-document parsing and row writes
-  cli.ts           `srs` command: init, serve, console, backup, restore and more
+  cli.ts           `srs` command: init, serve, publish, console, backup, restore and more
   commands.ts      the commands behind the CLI
+  publish.ts       the `publish` command: build a database and upload it to Turso
+  serverless.ts    the request handler for serverless platforms
   index.ts         public library exports
-scripts/           `bun run try`, and conformance-case.ts for writing new cases
+scripts/           `bun run try`, test-remote.ts, check-package.ts, check-book.ts,
+                   and conformance-case.ts for writing new cases
 spec/              end-to-end tests through the app, and the browser test
-  helpers/         test server, sign-in and client helpers
+  conformance/     the TypeScript runner for conformance/
+  fixtures/        schemas and databases the tests use
+  helpers/         test server, sign-in and client helpers, the Turso stand-ins
   unit/            unit tests by module
 design/            this book: one .md file per chapter, index.typ, build.sh
 dist/              generated design book PDF (srs.pdf); not committed
@@ -33,9 +39,12 @@ templates/         example schema folders for common patterns
 doc/               generated API reference (bun run docs); not committed
 conformance/       language-neutral conformance suites
   protocol/          protocol cases by topic
+  schema/ query/ access/ http/   the other suites
 crates/            planned: Rust crates (v1.1)
 .github/workflows/ CI
 Containerfile      container image (Podman or Docker)
+CHANGELOG.md       every released version
+compile.sh         builds the design book for the release workflow
 .env.example       every setting, with defaults
 AGENTS.md          entry point for agents; CLAUDE.md is a copy
 ```

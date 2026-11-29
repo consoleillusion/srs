@@ -1,7 +1,10 @@
 # Migrations
 <!--raw-typst <migrations> -->
 
-Status: **Implemented**.
+Status: **Implemented** in `src/db/generate-migration.ts`,
+`src/db/migration-plan.ts` and `src/db/migrate.ts`, checked by
+`conformance/schema`, `spec/unit/db/migration-plan.test.ts`,
+`spec/unit/db/migrate.test.ts` and `spec/unit/db/idempotency.test.ts`.
 
 ## Decision
 

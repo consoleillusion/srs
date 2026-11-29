@@ -2,7 +2,9 @@
 <!--raw-typst <architecture> -->
 
 Status: **Implemented** in TypeScript on Bun, including the Noise transport
-([Transport](#transport)). The Rust implementation is **Specified** ([Implementation plan](#implementation)).
+([Transport](#transport)): `src/cli.ts`, `src/server/start.ts` and
+`src/server/app/index.ts`, checked end to end by `conformance/http` and
+`spec/unit/server/app.test.ts`. The Rust implementation is **Specified** ([Implementation plan](#implementation)).
 
 ## Generation
 
