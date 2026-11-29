@@ -4,14 +4,38 @@
  * keys and turns each table into a schema; {@link copyRows} copies the rows
  * into an SRS database built from those schemas. The source is only read.
  *
+ * The source is read with the Turso engine, opened read-only, so both plain
+ * SQLite files and files written by the Turso engine can be imported,
+ * including Turso's `uuid` column type, which plain SQLite cannot read.
+ *
  * @module
  */
-import { Database as SourceDatabase } from 'bun:sqlite'
+import { connect } from '@tursodatabase/database'
 import { snakeCase, type JSONSchema, type JSONSchemaProperty, type TableDef } from './schema-types.ts'
 import { titleFromTableName } from './derive/helpers.ts'
 import { insert } from '../server/sql.ts'
 import type { RowDatabase } from '../server/database.ts'
-import { uuidToBuffer } from '../server/uuid.ts'
+import { UUID_PATTERN, uuidToBuffer } from '../server/uuid.ts'
+
+/** A source database, open read-only. */
+type Source = { all: <T>(sql: string) => Promise<T[]>, iterate: (sql: string) => AsyncIterable<Record<string, unknown>>, close: () => Promise<void> }
+
+/**
+ * Open a source database read-only with the Turso engine.
+ *
+ * @param file - The SQLite or Turso database file.
+ */
+const openSource =
+  async (file: string): Promise<Source> => {
+    const db = await connect(file, { readonly: true, experimental: ['custom_types', 'views'] } as never)
+    return (
+      { all: async <T>(sql: string) => await (await db.prepare(sql)).all() as T[]
+      , iterate: async function* (sql: string) {
+          for await (const row of (await db.prepare(sql)).iterate()) yield row as Record<string, unknown>
+        }
+      , close: async () => { await (db as unknown as { close: () => Promise<void> | void }).close() }
+      })
+  }
 
 /** Tables SRS always has; an imported table with one of these names is renamed. */
 export const SYSTEM_TABLES =
@@ -32,7 +56,7 @@ export type ColumnPlan =
   { source: string
   , target: string
   , property: JSONSchemaProperty
-  , convert: 'none' | 'boolean' | 'date-time'
+  , convert: 'none' | 'boolean' | 'date-time' | 'uuid' | 'json'
   }
 
 /** How a source table becomes a schema. */
@@ -50,6 +74,9 @@ export type ImportPlan =
   }
 
 const quote = (name: string) => `"${name.replaceAll('"', '""')}"`
+
+/** Whether two SQLite names are the same: SQLite compares them without case, and the Turso engine reports some in lower case. */
+const sameName = (a: string | null | undefined, b: string | null | undefined) => a != null && b != null && a.toLowerCase() === b.toLowerCase()
 
 /** A name SRS can use: snake_case, renamed with `suffix` when it clashes with a reserved name. */
 const safeName =
@@ -75,6 +102,13 @@ const propertyFor =
   (column: SourceColumn, table: string, notes: string[]): Pick<ColumnPlan, 'property' | 'convert'> => {
     const type = column.type.toUpperCase()
     const length = type.match(/\(\s*(\d+)\s*\)/)?.[1]
+    // Turso's uuid column type: stored by SRS as 16 bytes.
+    if (type === 'UUID') return { property: { type: 'string', format: 'uuid' }, convert: 'uuid' }
+    // JSON columns (Turso's jsonb included, which it reads back as JSON text) keep any JSON value.
+    if (type === 'JSON' || type === 'JSONB') {
+      notes.push(`${table}.${column.name} (${column.type}) keeps any JSON value; give it a type in the schema if its values have one shape.`)
+      return { property: { description: `Any JSON value, imported from the ${column.type} column "${column.name}".` }, convert: 'json' }
+    }
     if (/BOOL/.test(type)) return { property: { type: 'boolean' }, convert: 'boolean' }
     if (/DATE|TIME/.test(type)) {
       notes.push(`${table}.${column.name} (${column.type}) becomes a date-time; values are converted to SRS timestamps, and text that is not a date stops the copy.`)
@@ -116,17 +150,20 @@ const ON_DELETE: Record<string, NonNullable<import('./schema-types.ts').Relation
  * @returns The schemas, how to copy each table, and notes on what was not carried over.
  */
 export const planImport =
-  (file: string): ImportPlan => {
-    const source = new SourceDatabase(file, { readonly: true })
+  async (file: string): Promise<ImportPlan> => {
+    const source = await openSource(file)
     try {
       const notes: string[] = []
       const names =
-        (source.query("SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all() as { name: string, sql: string }[])
-      for (const other of source.query("SELECT type, name FROM sqlite_master WHERE type IN ('view', 'trigger') ORDER BY name").all() as { type: string, name: string }[])
+        await source.all<{ name: string, sql: string }>("SELECT name, sql FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+      for (const other of await source.all<{ type: string, name: string }>("SELECT type, name FROM sqlite_schema WHERE type IN ('view', 'trigger') ORDER BY name"))
         notes.push(`The ${other.type} "${other.name}" is not imported.`)
 
       const tableNames = new Map(names.map(x => [x.name, safeName(x.name, SYSTEM_TABLES, '_imported', notes, 'table')]))
-      const columnsOf = (table: string) => source.query(`PRAGMA table_info(${quote(table)})`).all() as SourceColumn[]
+      const columnInfo = new Map<string, SourceColumn[]>()
+      for (const { name } of names) columnInfo.set(name, await source.all<SourceColumn>(`PRAGMA table_info(${quote(name)})`))
+      const columnsOf = (table: string) => columnInfo.get(names.find(x => sameName(x.name, table))?.name ?? table) ?? []
+      const tableNamed = (table: string) => names.find(x => sameName(x.name, table))?.name
       const keyOf =
         (table: string) => {
           const pk = columnsOf(table).filter(x => x.pk > 0)
@@ -146,15 +183,21 @@ export const planImport =
         const required: string[] = []
 
         for (const column of sourceColumns) {
-          const reserved = pk.length === 1 && column.pk > 0 ? SYSTEM_COLUMNS : [...SYSTEM_COLUMNS, 'id']
-          const columnName = safeName(column.name, reserved, '_source', notes, 'column')
+          const isKey = pk.length === 1 && column.pk > 0
           const { property, convert } = propertyFor(column, name, notes)
+          // A uuid primary key becomes the row's own SRS id, keeping its value.
+          if (isKey && property.format === 'uuid') {
+            if (column.name !== 'id') notes.push(`${name}.${column.name} is a uuid primary key; it becomes the row id "id", keeping its values.`)
+            columns.push({ source: column.name, target: 'id', property, convert })
+            continue
+          }
+          const reserved = isKey ? SYSTEM_COLUMNS : [...SYSTEM_COLUMNS, 'id']
+          const columnName = safeName(column.name, reserved, '_source', notes, 'column')
           const fallback = defaultOf(column.dflt_value, property)
           if (column.dflt_value !== null && fallback === undefined)
             notes.push(`${name}.${column.name} has the default ${column.dflt_value}, which is not imported.`)
           if (fallback !== undefined) property.default = fallback
 
-          const isKey = pk.length === 1 && column.pk > 0
           if (isKey) {
             if (property.type === 'integer' || (property.type === 'string' && property.format === undefined)) {
               property['x-primary'] = true
@@ -174,33 +217,52 @@ export const planImport =
 
         // Single-column UNIQUE constraints and unique indexes.
         const unique: string[][] = pk.length > 1 ? [pk.map(x => columns.find(c => c.source === x.name)!.target)] : []
-        for (const index of source.query(`PRAGMA index_list(${quote(name)})`).all() as { name: string, unique: number, origin: string }[]) {
+        const indexes = await source.all<{ name: string, unique: number, origin: string }>(`PRAGMA index_list(${quote(name)})`)
+        for (const index of indexes) {
           if (!index.unique || index.origin === 'pk') continue
-          const parts = (source.query(`PRAGMA index_info(${quote(index.name)})`).all() as { name: string | null }[]).map(x => x.name)
+          const parts = (await source.all<{ name: string | null }>(`PRAGMA index_info(${quote(index.name)})`)).map(x => x.name)
           if (parts.some(x => x === null)) { notes.push(`The unique index ${index.name} on ${name} uses an expression; it is not imported.`); continue }
-          const targets = parts.map(x => columns.find(c => c.source === x)!.target)
+          const targets = parts.map(x => columns.find(c => sameName(c.source, x))!.target)
           if (targets.length === 1) properties[targets[0]!]!['x-unique'] = true
           else unique.push(targets)
         }
-        for (const index of source.query(`PRAGMA index_list(${quote(name)})`).all() as { name: string, unique: number, origin: string }[])
+        for (const index of indexes)
           if (!index.unique && index.origin === 'c') notes.push(`The index ${index.name} on ${name} is not imported; SRS indexes foreign keys and owners itself.`)
 
         // Foreign keys: single-column ones that reference the target's key become relations.
         const relations: NonNullable<JSONSchema['x-relations']> = {}
-        const foreignKeys = source.query(`PRAGMA foreign_key_list(${quote(name)})`).all() as SourceForeignKey[]
+        const foreignKeys = await source.all<SourceForeignKey>(`PRAGMA foreign_key_list(${quote(name)})`)
         for (const id of [...new Set(foreignKeys.map(x => x.id))]) {
           const parts = foreignKeys.filter(x => x.id === id)
-          const first = parts[0]!
+          const first = { ...parts[0]!, table: tableNamed(parts[0]!.table) ?? parts[0]!.table }
           const targetKey = keyOf(first.table)
-          const to = first.to ?? targetKey
+          const to = columnsOf(first.table).find(x => sameName(x.name, parts[0]!.to))?.name ?? targetKey
           const label = `${name}.${parts.map(x => x.from).join(', ')}`
           if (parts.length > 1) { notes.push(`The foreign key ${label} → ${first.table} has several columns; it is kept as plain columns.`); continue }
-          if (!tableNames.has(first.table)) { notes.push(`The foreign key ${label} → ${first.table} targets a missing table; it is kept as a plain column.`); continue }
+          if (!tableNamed(first.table)) { notes.push(`The foreign key ${label} → ${first.table} targets a missing table; it is kept as a plain column.`); continue }
           if (to !== targetKey) { notes.push(`The foreign key ${label} → ${first.table}.${to} does not reference that table's primary key; it is kept as a plain column.`); continue }
           const targetTable = tableNames.get(first.table)!
-          const fromColumn = columns.find(c => c.source === first.from)!
+          const fromColumn = columns.find(c => sameName(c.source, first.from))!
           const targetPlan = columnsOf(first.table).find(x => x.name === to)!
           const targetProperty = propertyFor(targetPlan, first.table, []).property
+          // A relation to a uuid key relates to that table's row id; SRS derives the column from the relation.
+          if (targetProperty.format === 'uuid') {
+            let relation = targetTable
+            if (relations[relation] || properties[relation]) relation = `${fromColumn.target}_${targetTable}`
+            delete properties[fromColumn.target]
+            const notNull = required.indexOf(fromColumn.target)
+            if (notNull >= 0) required.splice(notNull, 1)
+            fromColumn.property = { type: 'string', format: 'uuid' }
+            fromColumn.convert = 'uuid'
+            relations[relation] =
+              { table: targetTable
+              , cardinality: 'one'
+              , foreignKey: fromColumn.target
+              , ...(notNull >= 0 ? { required: true } : {})
+              , ...(ON_DELETE[first.on_delete.toUpperCase()] ? { onDelete: ON_DELETE[first.on_delete.toUpperCase()] } : {})
+              }
+            continue
+          }
           if (targetProperty.type !== 'integer' && !(targetProperty.type === 'string' && targetProperty.format === undefined)) {
             notes.push(`The foreign key ${label} → ${first.table} targets a key SRS cannot use; it is kept as a plain column.`)
             continue
@@ -235,7 +297,7 @@ export const planImport =
       }
       return { tables, notes }
     } finally {
-      source.close()
+      await source.close()
     }
   }
 
@@ -253,6 +315,16 @@ const convertValue =
       return millis
     }
     if (column.property.format === 'byte' && typeof value === 'string') return new TextEncoder().encode(value)
+    if (column.convert === 'json') {
+      if (typeof value !== 'string') throw new Error(`${where}: binary JSONB cannot be read; convert the column with json() first`)
+      try { JSON.parse(value) } catch { throw new Error(`${where}: "${value.slice(0, 40)}" is not JSON`) }
+      return value
+    }
+    if (column.convert === 'uuid') {
+      if (value instanceof Uint8Array && value.length === 16) return value
+      if (typeof value === 'string' && UUID_PATTERN.test(value)) return uuidToBuffer(value)
+      throw new Error(`${where}: "${String(value)}" is not a uuid`)
+    }
     return value
   }
 
@@ -290,7 +362,7 @@ export const copyRows =
       if (Number(existing?.n) > 0) throw new Error(`${table.target} already has rows; import copies into empty tables only.`)
     }
 
-    const source = new SourceDatabase(file, { readonly: true })
+    const source = await openSource(file)
     const ownerId = uuidToBuffer(owner)
     const counts: Record<string, number> = {}
     try {
@@ -300,7 +372,7 @@ export const copyRows =
             const definition = byName.get(table.target)!
             const columns = table.columns.filter(x => definition.columns.some(c => c.columnName === x.target))
             let count = 0
-            for (const row of source.query(`SELECT * FROM ${quote(table.source)}`).iterate() as Iterable<Record<string, unknown>>) {
+            for await (const row of source.iterate(`SELECT * FROM ${quote(table.source)}`)) {
               const values: Record<string, unknown> = { owner: ownerId }
               for (const column of columns)
                 values[column.target] = convertValue(column, row[column.source], `${table.source}.${column.source}`)
@@ -314,7 +386,7 @@ export const copyRows =
       if (db.transaction) await db.transaction(work)
       else await work(db)
     } finally {
-      source.close()
+      await source.close()
     }
     return counts
   }

@@ -282,7 +282,7 @@ export const importSchemas =
     const { planImport } = await import('./db/import.ts')
     const { stringify } = await import('yaml')
     const { mkdir, writeFile, access } = await import('node:fs/promises')
-    const plan = planImport(resolve(options.file))
+    const plan = await planImport(resolve(options.file))
     const out = resolve(options.out)
     await mkdir(out, { recursive: true })
     for (const table of plan.tables) {
@@ -332,7 +332,7 @@ export const importData =
       if (!user)
         throw new Error(`No user "${options.owner}". Start the server, register that user, stop the server, and run this again.`)
       const counts =
-        await copyRows(resolve(options.file), planImport(resolve(options.file)), rows, buildSchema(loaded).orderedTables, canonicalUuid(user.id))
+        await copyRows(resolve(options.file), await planImport(resolve(options.file)), rows, buildSchema(loaded).orderedTables, canonicalUuid(user.id))
       for (const [table, count] of Object.entries(counts)) console.log(`${table}: ${count} rows`)
       console.log(`\nImported into ${remote ? remote.url : resolve(process.env.DB_PATH ?? '.db')}, owned by ${options.owner}.`)
     } finally {
