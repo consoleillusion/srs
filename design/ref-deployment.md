@@ -6,13 +6,14 @@ Status: **Implemented**.
 How to run SRS in production: one process, its settings, a reverse proxy,
 backups, and restore.
 
-## From npm
-In a project of its own, SRS is the package `@consoleillusion/srs` (D064) and
-the command is `bunx srs`. From an empty folder:
+## As a dependency
+In a project of its own, SRS is installed from GitHub by its version tag, and
+the command is `bunx srs`. SRS is not published to npm (D066). From an empty
+folder:
 
 ```bash
 bun init -y
-bun add @consoleillusion/srs
+bun add github:consoleillusion/srs#v0.7.3
 mkdir schemas                  # one JSON Schema file per table, e.g. schemas/note.yaml
 bunx srs init schemas          # prints OPAQUE_SERVER_SETUP and SRS_SERVER_KEYS
 # put the two printed lines in .env, then:
@@ -20,9 +21,9 @@ bunx srs serve
 ```
 
 `scripts/check-package.ts` (`bun run check:package`) runs these steps against
-the package as it would be published, in a new empty folder: it packs the
+the package as it would be installed, in a new empty folder: it packs the
 package, installs the archive, initialises a schema, starts `bunx srs serve`,
-and registers, writes and reads through `@consoleillusion/srs/client`. CI runs it
+and registers, writes and reads through `srs/client`. CI runs it
 on every push.
 
 ## One process per database
@@ -66,7 +67,7 @@ cleanly on `SIGTERM` (`podman stop`).
 
 ## Serverless, with a remote database
 On a platform with no long-running process and no local disk, such as Vercel,
-SRS runs as a request handler (`@consoleillusion/srs/serverless`) over a remote Turso database,
+SRS runs as a request handler (`srs/serverless`) over a remote Turso database,
 on the bearer transport over the platform's HTTPS (D059).
 
 ```bash
@@ -79,7 +80,7 @@ bun src/cli.ts migrate                   # before each deploy that changes schem
 ```ts
 // In an Astro site: src/pages/api/[...path].ts
 import schemas from '../../../.srs/schemas.json'
-import { createHandler } from '@consoleillusion/srs/serverless'
+import { createHandler } from 'srs/serverless'
 const handle = await createHandler({ schemas, basePath: '/api' })
 export const ALL = ({ request }: { request: Request }) => handle(request)
 ```

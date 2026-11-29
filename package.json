@@ -1,6 +1,6 @@
 {
-  "name": "@consoleillusion/srs",
-  "version": "0.6.10",
+  "name": "srs",
+  "version": "0.7.3",
   "description": "JSON Schema in, JSON:API server out (Bun, Hono, Turso/SQLite)",
   "repository": {
     "type": "git",
@@ -64,8 +64,5 @@
     "@types/bun": "^1.4.4",
     "playwright-core": "1.49",
     "typescript": "^7.0.2"
-  },
-  "publishConfig": {
-    "access": "public"
   }
 }

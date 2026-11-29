@@ -44,7 +44,7 @@ Bodies are plain JSON; binary values are base64url.
 | `POST /account/session` | Authenticate the channel: `certificate`, `signature`. Used after login and to resume. Answers `certificateId`, `expiresAt`. |
 
 The lifecycle routes are in [Account lifecycle](#lifecycle). The TypeScript client for all of them
-is `createSecureClient` in `@consoleillusion/srs/client`.
+is `createSecureClient` in `srs/client`.
 
 ## Registration
 <!--raw-typst <registration> -->

@@ -1,13 +1,13 @@
 /**
- * Check the package as it would be published, the way a new user meets it
- * (design book, Deployment reference, *From npm*; roadmap v0.7.3).
+ * Check the package as it would be installed, the way a new user meets it
+ * (design book, Deployment reference, *As a dependency*).
  *
  * In a new empty folder it runs the documented steps: `bun init -y`,
  * `bun add` of the packed archive, a schema, `bunx srs init schemas`, the
  * printed settings into `.env`, and `bunx srs serve`. Then, through the
- * installed `@consoleillusion/srs/client`, over the default Noise transport
+ * installed `srs/client`, over the default Noise transport
  * pinned to the printed fingerprint, it registers, creates a row and reads it
- * back, and it loads `@consoleillusion/srs/serverless`.
+ * back, and it loads `srs/serverless`.
  *
  * ```sh
  * bun run check:package
@@ -36,7 +36,7 @@ const run =
 const step = (text: string) => console.log(`- ${text}`)
 
 try {
-  step('packing the package as npm publish would')
+  step('packing the package')
   await run(['bun', 'pm', 'pack', '--destination', work, '--quiet'], root)
   const archive = (await readdir(work)).find(x => x.endsWith('.tgz'))
   if (!archive) throw new Error('bun pm pack wrote no archive')
@@ -82,11 +82,11 @@ try {
   }
   if (!ready) throw new Error('bunx srs serve did not answer /readyz in 15 seconds')
 
-  step('register, write and read through @consoleillusion/srs/client; load @consoleillusion/srs/serverless')
+  step('register, write and read through srs/client; load srs/serverless')
   await Bun.write(join(site, 'use.ts'), `
-    import { createSecureClient } from '@consoleillusion/srs/client'
-    import { createHandler } from '@consoleillusion/srs/serverless'
-    if (typeof createHandler !== 'function') throw new Error('@consoleillusion/srs/serverless has no createHandler')
+    import { createSecureClient } from 'srs/client'
+    import { createHandler } from 'srs/serverless'
+    if (typeof createHandler !== 'function') throw new Error('srs/serverless has no createHandler')
     const client = createSecureClient({ baseUrl: 'http://127.0.0.1:${port}', serverKey: '${fingerprint}' })
     await client.register({ username: 'checker', password: 'a long password for the check' })
     if (!client.isSignedIn) await client.login({ username: 'checker', password: 'a long password for the check' })

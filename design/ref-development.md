@@ -227,14 +227,12 @@ git tag v0.7.3
 git push origin v0.7.3
 ```
 
-Pushing the tag runs CI (`.github/workflows/ci.yml`). Its `publish` job checks
-that the tag matches `package.json` and that `CHANGELOG.md` has the version,
-waits for every other job, the run against Turso Cloud included (D062), and
-then publishes `@consoleillusion/srs` to npm with provenance (D064). The
-repository needs three secrets: `NPM_TOKEN` (an npm automation token that can
-publish the package), `SRS_TEST_DATABASE_URL` and `SRS_TEST_DATABASE_TOKEN`.
-The same tag builds the design book and attaches it to the GitHub release
-(`.github/workflows/release.yml`).
+Projects install SRS from GitHub by that tag (`bun add
+github:consoleillusion/srs#v0.7.3`); it is not published to npm (D066).
+Pushing the tag runs CI (`.github/workflows/ci.yml`), the run against Turso
+Cloud included, which needs the repository secrets `SRS_TEST_DATABASE_URL`
+and `SRS_TEST_DATABASE_TOKEN`. The same tag builds the design book and
+attaches it to the GitHub release (`.github/workflows/release.yml`).
 
 ## Adding a schema
 1. Add `src/schema/<name>.yaml` holding a JSON Schema object.

@@ -1,5 +1,5 @@
 /**
- * Check the design book against the repository (roadmap v0.7.4, D065). Part
+ * Check the design book against the repository (roadmap v0.7.3, D065). Part
  * of `bun run docs:check`.
  *
  * 1. Every chapter has a `Status:` line saying **Implemented**, **Specified**,

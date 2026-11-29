@@ -1,34 +1,41 @@
 # Changelog
 
-Every released version of `@consoleillusion/srs`, newest first. Each version
+Every released version of SRS, newest first. Each version
 is one task in the roadmap (`design/roadmap.md`), which holds its full
 done-when condition. Versions follow semantic versioning; from v1.0.0 a
 breaking change to the HTTP API, the protocol or the schema keywords needs a
 new major version.
 
-## Unreleased: v0.7, release readiness
+## v0.7.3: Book matches code
 
-These are built and tested; each is released when its roadmap condition holds.
+`bun run docs:check` checks every path, script and command the design book
+names against the repository, and that every chapter claiming to be built
+names the files and tests that show it.
 
-- **v0.7.0 Suites on Turso Cloud.** `bun run test:remote` runs the protocol,
-  schema, query, access and HTTP conformance suites against a scratch Turso
-  database named by `SRS_TEST_DATABASE_URL` and `SRS_TEST_DATABASE_TOKEN`. It
-  empties the database before each case and refuses one that holds anything
-  it did not create. Schema cases also apply the SQL they build.
-  `--stub` runs the same cases against a local server speaking Turso's
-  protocol. CI runs `--stub` on every push and the real run on `main` and tags.
-- **v0.7.1 `srs publish`.** Builds a site's database in a local file from an
-  SQLite or Turso file (`--from`) or a folder of JSON:API documents (`--data`),
-  checks it, and uploads it to Turso as a new database with `turso db import`,
-  retrying an upload that fails. A database that is not empty is never
-  replaced. Prints the URL and a new token.
-- **v0.7.2 Import reads Turso files.** `import` reads sources with the Turso
-  engine, so files it writes, with column types such as `uuid`, can be
-  imported as well as plain SQLite. `uuid` keys become row ids and keep their
-  values, `uuid` foreign keys become relations, and `json`/`jsonb` columns keep
-  any JSON value.
-- **v0.7.3 Package.** Published to npm as `@consoleillusion/srs` from a
-  version tag. The command is still `srs`.
+## v0.7.2: Import reads Turso files
+
+`import` reads sources with the Turso engine, so files it writes, with column
+types such as `uuid`, can be imported as well as plain SQLite. `uuid` keys
+become row ids and keep their values, `uuid` foreign keys become relations,
+and `json`/`jsonb` columns keep any JSON value.
+
+## v0.7.1: srs publish
+
+Builds a site's database in a local file from an SQLite or Turso file
+(`--from`) or a folder of JSON:API documents (`--data`), checks it, and uploads
+it to Turso as a new database with `turso db import`, retrying an upload that
+fails. A database that is not empty is never replaced. Prints the URL and a
+new token.
+
+## v0.7.0: Suites on Turso Cloud
+
+`bun run test:remote` runs the protocol, schema, query, access and HTTP
+conformance suites against a scratch Turso database named by
+`SRS_TEST_DATABASE_URL` and `SRS_TEST_DATABASE_TOKEN`. It empties the database
+before each case and refuses one that holds anything it did not create.
+Schema cases also apply the SQL they build. `--stub` runs the same cases
+against a local server speaking Turso's protocol. CI runs `--stub` on every
+push and the real run on `main` and tags.
 
 ## v0.6.10: Markdown design book
 
@@ -68,7 +75,7 @@ a share, an inherited parent or a related row uses an index.
 
 ## v0.6.3: Serverless handler
 
-`@consoleillusion/srs/serverless` builds a `Request` to `Response` handler on
+`srs/serverless` builds a `Request` to `Response` handler on
 the bearer transport from `.srs/schemas.json`, under a base path. `migrate`
 applies migrations before a deploy.
 

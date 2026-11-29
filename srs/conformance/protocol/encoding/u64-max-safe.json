@@ -1,8 +1,0 @@
-{
-  "description": "An unsigned integer as 8 big-endian bytes",
-  "operation": "encoding.u64be",
-  "input": {
-    "value": "9007199254740991"
-  },
-  "output": "001fffffffffffff"
-}
