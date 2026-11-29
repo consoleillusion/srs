@@ -35,7 +35,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p src/console",
     "audit": "bun audit",
     "design": "sh design/build.sh",
-    "try": "bun scripts/try.ts"
+    "try": "bun scripts/try.ts",
+    "test:remote": "bun scripts/test-remote.ts"
   },
   "dependencies": {
     "@apidevtools/json-schema-ref-parser": "^16.0.7",

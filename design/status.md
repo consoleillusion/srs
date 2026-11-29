@@ -32,6 +32,8 @@ Everything with state **Next**, **Later** or **Open** in [Roadmap](#roadmap).
 
 ## Known gaps in what is built
 
+- `bun run test:remote` has run against the local stand-in for Turso, not
+  yet against Turso Cloud itself (roadmap v0.7.0).
 - In the bearer transport, the session public key sent at login is not bound
   to the OPAQUE exchange, so an active attacker can replace it. The bearer
   transport requires TLS, which prevents this; the Noise transport removes the

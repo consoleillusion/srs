@@ -165,6 +165,35 @@ sorted order, build the schema, and call the Hono app through
 Tests do not use the development `.db` file, so they can run while the dev
 server is open.
 
+### Against Turso Cloud
+`bun run test:remote` runs the conformance suites (protocol, schema, query,
+access and HTTP) against a scratch Turso database instead of embedded ones.
+Schema cases also apply every statement they build, so Turso must accept the
+SQL SRS generates. HTTP cases start the server with `SRS_DATABASE_URL`.
+
+```bash
+turso db create srs-test
+export SRS_TEST_DATABASE_URL="$(turso db show srs-test --url)"
+export SRS_TEST_DATABASE_TOKEN="$(turso db tokens create srs-test)"
+bun run test:remote
+```
+
+The database is emptied before every case, so use it for nothing else. The
+tests mark it with a `_srs_test_scratch` table the first time and refuse a
+database that holds anything without that mark: naming a real database by
+mistake stops the run and leaves it as it was
+(`spec/helpers/test-database.ts`, `spec/test-database.test.ts`).
+
+`bun run test:remote --stub` runs the same cases against
+`spec/helpers/turso-stub.ts`, a local server speaking Turso's protocol over an
+embedded file. It checks the remote code path, including the server
+processes, where Turso Cloud cannot be reached, but not Turso's own SQL engine.
+
+CI runs `--stub` on every push and pull request, and the run against Turso
+Cloud on pushes to `main` and on tags, one at a time, with the repository
+secrets `SRS_TEST_DATABASE_URL` and `SRS_TEST_DATABASE_TOKEN`
+(`.github/workflows/ci.yml`).
+
 ### Adding auth coverage
 Use the helpers instead of reimplementing OPAQUE:
 
