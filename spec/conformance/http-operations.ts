@@ -11,6 +11,7 @@ import { cp, mkdtemp, rm, writeFile, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createSecureClient, type SecureClient } from '../../src/client/index.ts'
+import { caseServerEnvironment } from '../helpers/test-database.ts'
 import type { Operation } from './runner.ts'
 
 /** How to start the server under test: `bun src/cli.ts` unless SRS_CONFORMANCE_SERVER names another command. */
@@ -108,7 +109,8 @@ export const httpOperations: Record<string, Operation> =
   { 'http.session': async (input: HttpInput) => {
       const dir = await mkdtemp(join(tmpdir(), 'srs-http-'))
       const port = 20000 + Math.floor(Math.random() * 20000)
-      const base = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', DB_PATH: join(dir, 'db'), SRS_LOG: 'false' }
+      // An embedded file, or the emptied scratch Turso database under `bun run test:remote`.
+      const base = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', SRS_LOG: 'false', ...await caseServerEnvironment(join(dir, 'db')) }
       let server: ReturnType<typeof Bun.spawn> | undefined
       try {
         await mkdir(join(dir, 'schemas'))

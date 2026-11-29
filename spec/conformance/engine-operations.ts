@@ -6,7 +6,6 @@
  *
  * @module
  */
-import { connect } from '@tursodatabase/database'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -16,7 +15,8 @@ import { loadSchemas } from '../../src/db/load-schemas.ts'
 import { applyMigrations } from '../../src/db/migrate.ts'
 import { databaseObjects, planMigration, stateOf } from '../../src/db/migration-plan.ts'
 import type { BuiltSchema, JSONSchema } from '../../src/db/schema-types.ts'
-import { createRowDatabase, type RowDatabase } from '../../src/server/database.ts'
+import type { RowDatabase } from '../../src/server/database.ts'
+import { caseDatabase } from '../helpers/test-database.ts'
 import { parseListQuery } from '../../src/server/query.ts'
 import { listRows } from '../../src/server/read.ts'
 import { buildRegistry } from '../../src/server/registry.ts'
@@ -116,18 +116,38 @@ const stored =
     return value
   }
 
+/**
+ * Run statements on a fresh database, so the engine (embedded, or Turso Cloud
+ * under `bun run test:remote`) must accept every one. The case's output does
+ * not depend on it; a statement the engine refuses fails the case.
+ */
+const applied =
+  async (statements: string[]) => {
+    const database = await caseDatabase()
+    try {
+      for (const sql of statements) await database.migrations.exec(sql)
+    } finally {
+      await database.close()
+    }
+  }
+
 /** The schema engine, query compiler and access operations, by name. */
 export const engineOperations: Record<string, Operation> =
   { 'schema.build': async (input: { schemas: JSONSchema[], only?: 'system' | 'user' }) => {
       // System tables are the ones built from no schemas at all, including the join tables between them.
       const system = new Set((await build([])).orderedTables.map(x => x.tableName))
-      return objectsOf(await build(input.schemas), system, input.only ?? 'user')
+      const built = await build(input.schemas)
+      await applied(databaseObjects(built).flatMap(x => x.statements))
+      return objectsOf(built, system, input.only ?? 'user')
     }
 
   , 'schema.migrate': async (input: { before: JSONSchema[], after: JSONSchema[] }) => {
       const before = databaseObjects(await build(input.before))
       const after = databaseObjects(await build(input.after))
-      return planMigration(after, stateOf(before))
+      const plan = planMigration(after, stateOf(before))
+      // The plan must run on a database built from the first schemas.
+      await applied([...before.flatMap(x => x.statements), ...plan])
+      return plan
     }
 
   , 'query.list': async (input: { schemas: JSONSchema[], resource: string, viewer: ViewerInput, query: string }) => {
@@ -165,11 +185,10 @@ export const engineOperations: Record<string, Operation> =
       } finally {
         console.log = log
       }
-      const connection = await connect(':memory:', { experimental: ['views', 'custom_types', 'encryption', 'vacuum'] })
+      const database = await caseDatabase()
       try {
-        await connection.exec('PRAGMA foreign_keys = ON')
-        await applyMigrations(connection, migrations)
-        const db = createRowDatabase(connection)
+        await applyMigrations(database.migrations, migrations)
+        const db = database.rows
         for (const row of input.rows)
           await insert(db, row.table
             , Object.fromEntries(Object.entries(row.values).map(([column, value]) => [column, stored(built, row.table, column, value)]))
@@ -193,7 +212,7 @@ export const engineOperations: Record<string, Operation> =
         }
         return decisions
       } finally {
-        connection.close()
+        await database.close()
         await rm(migrations, { recursive: true, force: true })
       }
     }
