@@ -215,6 +215,26 @@ const { sessionKey, finish } = await login(app, {
 For expiry and purge tests, update `key.expires_at` directly through the test
 row database.
 
+## Releasing
+A release is a task done ([Roadmap](#roadmap)): its version in `package.json`,
+an entry `## v<version>: <task>` in `CHANGELOG.md`, and a tag.
+
+```bash
+bun run test:remote            # with the scratch database settings
+bun run check:package
+git tag v0.7.3
+git push origin v0.7.3
+```
+
+Pushing the tag runs CI (`.github/workflows/ci.yml`). Its `publish` job checks
+that the tag matches `package.json` and that `CHANGELOG.md` has the version,
+waits for every other job, the run against Turso Cloud included (D062), and
+then publishes `@consoleillusion/srs` to npm with provenance (D064). The
+repository needs three secrets: `NPM_TOKEN` (an npm automation token that can
+publish the package), `SRS_TEST_DATABASE_URL` and `SRS_TEST_DATABASE_TOKEN`.
+The same tag builds the design book and attaches it to the GitHub release
+(`.github/workflows/release.yml`).
+
 ## Adding a schema
 1. Add `src/schema/<name>.yaml` holding a JSON Schema object.
 1. Use a unique `title`; it becomes the snake\_case table name.
