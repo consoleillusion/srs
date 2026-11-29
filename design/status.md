@@ -49,6 +49,12 @@ Everything with state **Next**, **Later** or **Open** in [Roadmap](#roadmap).
 
 ## Open questions
 
+- **v0.7.1's last condition.** `publish` builds a database from scratch, so
+  it cannot carry a live site's accounts and answers. The quiz site's first
+  load is done, and its new questions are written by its own authoring
+  scripts. Should the condition become "the quiz site builds a staging
+  database with `publish`", should it be dropped, or should the authoring
+  scripts post new questions to the live API instead (a quiz-site task)?
 
 ## How the protocol is checked
 

@@ -85,6 +85,43 @@ full path, `/api/question/…` in this example, and every link and `Location`
 header the server returns includes it. `createServerApp` takes the same
 `basePath` option for a site that runs SRS in its own process.
 
+### Loading the remote database: publish
+Copying data into a hosted database row by row is slow, and fails when the
+connection drops. `publish` builds the database in a local file instead,
+checks it, and uploads it whole as a new Turso database (`src/publish.ts`,
+`spec/publish.test.ts`):
+
+```bash
+export OPAQUE_SERVER_SETUP='<the deployed site's value>'
+export SRS_OWNER_PASSWORD='<the owner's password>'
+bun src/cli.ts publish techstudy --owner paul --data documents
+```
+
+1. It stops before building anything if the Turso CLI is not logged in, or if
+   a Turso database of that name exists and has tables. An empty one, left
+   by a failed upload, may be replaced.
+1. It builds `<database>.db` (or `--file`) from `.srs/migrations`.
+1. It registers the owner with `OPAQUE_SERVER_SETUP`. That must be the value
+   the site runs with, or the owner cannot log in there.
+1. It loads the rows, from one of two sources:
+   - `--from <file.db>` copies an SQLite or Turso file whose tables match the
+     schemas, as `import --data` does ([Existing databases](#existing-databases)).
+   - `--data <folder>` posts every JSON:API document in the folder's `.json`
+     files, in file-name order, as the owner. Each goes through the API, so
+     schemas, relations and access rules check every row. A document the API
+     refuses stops the build and names the file; nothing is left behind.
+1. It checks the file (`integrity_check`, `foreign_key_check`) and leaves it
+   in WAL mode with an empty log, as `turso db import` requires.
+1. It uploads with `turso db import`, then counts the rows in Turso. When they
+   do not match, it removes the empty database a failed upload leaves,
+   waits a minute, and tries again, three times at most. A database holding
+   some rows is reported, never removed.
+1. It prints the URL and a new token for `SRS_DATABASE_URL` and
+   `SRS_DATABASE_TOKEN`.
+
+`--no-upload` stops after step 5. `SRS_TURSO_CLI` names another command to run
+in place of `turso`; the tests use a stand-in (`spec/helpers/fake-turso.ts`).
+
 ## Settings
 All settings are environment variables. `.env.example` lists them with
 defaults.
