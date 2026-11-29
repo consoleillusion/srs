@@ -27,7 +27,7 @@
     "db:reset": "bun src/db/reset.ts",
     "dev": "bun --watch src/server/index.ts",
     "start": "bun src/server/index.ts",
-    "test": "bun test",
+    "test": "bun run db:generate && bun test",
     "cli": "bun src/cli.ts",
     "pretest": "bun src/db/generate-migration.ts",
     "docs": "bunx typedoc",
