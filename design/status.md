@@ -34,6 +34,8 @@ Everything with state **Next**, **Later** or **Open** in [Roadmap](#roadmap).
 
 - `bun run test:remote` has run against the local stand-in for Turso, not
   yet against Turso Cloud itself (roadmap v0.7.0).
+- v0.7.2 and v0.7.4 are done but not yet released: tasks are released in
+  order, so they are versioned and tagged after v0.7.0 and v0.7.1.
 - `@consoleillusion/srs` is not yet on npm; the first `v0.7.*` tag publishes
   it once the repository has the `NPM_TOKEN` secret (v0.7.3).
 - In the bearer transport, the session public key sent at login is not bound

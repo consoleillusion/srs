@@ -89,7 +89,8 @@ bun test
 # type-check
 bun run typecheck
 
-# check the generated API reference builds without warnings
+# check the API reference builds without warnings, and the book's paths,
+# scripts and commands against the repository (scripts/check-book.ts)
 bun run docs:check
 
 # run the API server with watch mode

@@ -148,7 +148,7 @@ as written.
 | v0.7.1 | Publish command | `srs publish <database>` builds the site's database in a local file, loads it from a source (`--from` an SQLite file, or `--data` a directory of JSON:API documents), checks it, and uploads it with `turso db import` under a new name, never replacing a database that holds rows. It prints the URL and a new token. The quiz site uses it in place of its own script. | Next |
 | v0.7.2 | Import reads Turso files | `srs import --data` reads SQLite files written by the Turso engine, including its custom column types, as well as plain SQLite. | Done |
 | v0.7.3 | Package | SRS is published to npm as `@consoleillusion/srs` (D064) when a version tag is pushed, with `CHANGELOG.md` listing every version from v0.6.0. In a new empty directory, `bun add @consoleillusion/srs`, `bunx srs init <schemas>` and `bunx srs serve` work as `ref-deployment` documents them, checked by a script in CI. | Next |
-| v0.7.4 | Book matches code | Every **Implemented** claim in the book names a file or test that exists and passes; every **Specified** claim is marked as such; every command in the book is run by the docs check. | Later |
+| v0.7.4 | Book matches code | Every **Implemented** claim in the book names a file or test that exists and passes; every **Specified** claim is marked as such; every command and path in the book is checked by the docs check (D065, `scripts/check-book.ts`). | Done |
 | v0.7.5 | Thirty days in use | techstudy.app runs one SRS version for 30 consecutive days with no SRS change made for it. Any SRS fix the site needs restarts the count. Security fixes are made at once and also restart it. | Later |
 
 ## v1.0 — Stable TypeScript release

@@ -27,7 +27,7 @@ bun install --frozen-lockfile
 bun run typecheck
 bun run test        # generates migrations, then runs every test
 bun run audit
-bun run docs:check  # every export documented
+bun run docs:check  # every export documented; the book matches the repository
 bun run design      # the book compiles
 ```
 
