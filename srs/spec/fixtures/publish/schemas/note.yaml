@@ -1,0 +1,16 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+title: Note
+type: object
+additionalProperties: false
+description: A note with one tag, private to its owner.
+properties:
+  body:
+    type: string
+    minLength: 1
+required: [body]
+x-relations:
+  tag:
+    table: tag
+    cardinality: one
+    required: true
+    x-link-any: true

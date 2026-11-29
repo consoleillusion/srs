@@ -1,0 +1,14 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "entryPoints": ["src/index.ts", "src/client/index.ts", "src/serverless.ts"],
+  "out": "doc",
+  "cleanOutputDir": false,
+  "tsconfig": "tsconfig.json",
+  "name": "srs",
+  "readme": "README.md",
+  "excludePrivate": true,
+  "excludeInternal": true,
+  "validation": { "notExported": true, "invalidLink": true, "notDocumented": true },
+  "requiredToBeDocumented": ["Enum", "Variable", "Function", "Class", "Interface", "TypeAlias", "Constructor"],
+  "treatWarningsAsErrors": true
+}

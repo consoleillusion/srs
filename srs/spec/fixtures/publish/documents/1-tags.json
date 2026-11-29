@@ -1,0 +1,5 @@
+{ "data":
+  [ { "type": "tag", "id": "01a1963d-462a-7781-99a0-6245abad7928", "attributes": { "name": "cisco" } }
+  , { "type": "tag", "id": "01a1963d-462a-7781-99a0-6245abad7929", "attributes": { "name": "linux" } }
+  ]
+}
