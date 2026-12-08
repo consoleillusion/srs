@@ -1,7 +1,7 @@
 import { randomBytes } from '../client/crypto.ts'
 import { ProtocolError } from '../protocol/errors.ts'
-import { serverKeysFromSecret, transitionMessage, type ServerKeys } from '../protocol/server-keys.ts'
-import { ed25519Sign } from '../client/crypto.ts'
+import type { ServerKeys } from '../protocol/server-keys.ts'
+import { protocol } from '../native/protocol.ts'
 
 /** Prefix of the `SRS_SERVER_KEYS` setting, naming its format. */
 export const SERVER_KEYS_SETTING_PREFIX = 'srs-keys-v1:'
@@ -15,7 +15,7 @@ export const createServerKeys =
   (): { keys: ServerKeys, setting: string } => {
     const secret = randomBytes(64)
     return (
-      { keys: serverKeysFromSecret(secret)
+      { keys: protocol.serverKeysFromSecret(secret)
       , setting: SERVER_KEYS_SETTING_PREFIX + Buffer.from(secret).toString('base64url')
       })
   }
@@ -32,7 +32,7 @@ export const parseServerKeys =
       throw new Error(`SRS_SERVER_KEYS must start with "${SERVER_KEYS_SETTING_PREFIX}"`)
     const secret = Buffer.from(setting.slice(SERVER_KEYS_SETTING_PREFIX.length), 'base64url')
     try {
-      return serverKeysFromSecret(new Uint8Array(secret))
+      return protocol.serverKeysFromSecret(new Uint8Array(secret))
     } catch (error) {
       if (error instanceof ProtocolError) throw new Error('SRS_SERVER_KEYS is not a valid key bundle')
       throw error
@@ -83,7 +83,7 @@ export type KeyTransition = { stopAt: number, signature: Uint8Array }
  */
 export const createTransition =
   (previous: ServerKeys, next: ServerKeys, stopAt: number): { transition: KeyTransition, setting: string } => {
-    const signature = ed25519Sign(transitionMessage(previous, next, stopAt), previous.ed25519Private)
+    const signature = protocol.ed25519Sign(protocol.transitionMessage(previous, next, stopAt), previous.ed25519Private)
     const stop = new Uint8Array(8)
     new DataView(stop.buffer).setBigUint64(0, BigInt(stopAt))
     return (

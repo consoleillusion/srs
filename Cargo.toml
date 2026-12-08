@@ -9,4 +9,4 @@ repository = "https://github.com/consoleillusion/srs"
 
 [profile.release]
 lto = true
-strip = "symbols"
+strip = "debuginfo"

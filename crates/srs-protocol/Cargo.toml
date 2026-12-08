@@ -19,7 +19,12 @@ sha2 = "0.10"
 subtle = "2"
 x25519-dalek = { version = "2", features = ["static_secrets"] }
 zeroize = "1"
+hex = { version = "0.4", optional = true }
+serde_json = { version = "1", optional = true }
+
+[features]
+# The conformance operations (src/conformance.rs), used by the tests and the WebAssembly runner.
+conformance = ["dep:hex", "dep:serde_json"]
 
 [dev-dependencies]
-hex = "0.4"
-serde_json = "1"
+srs-protocol = { path = ".", features = ["conformance"] }

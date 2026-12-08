@@ -4,11 +4,11 @@ import type { LoadedSchema } from '../db/schema-types.ts'
 import type { MigrationConnection } from '../db/migrate.ts'
 import type { RowDatabase, SqlConnection } from './database.ts'
 import { parseServerKeys, parseTransition } from '../auth/server-keys.ts'
-import { checkTransition } from '../protocol/server-keys.ts'
 import { createApp } from './app/index.ts'
 import { httpOptionsFromEnv } from './http.ts'
 import type { Metrics } from './metrics.ts'
 import { createRowDatabase } from './database.ts'
+import { protocol } from '../native/protocol.ts'
 
 /** Split a comma-separated setting into trimmed, non-empty entries. */
 const list =
@@ -55,7 +55,7 @@ export const createServerApp =
     if (serverKeys && previousSetting && transitionSetting) {
       rotation = { previous: parseServerKeys(previousSetting), transition: parseTransition(transitionSetting) }
       // Refuse to serve a statement that clients would reject.
-      checkTransition(rotation.previous, serverKeys, rotation.transition.stopAt, rotation.transition.signature)
+      protocol.checkTransition(rotation.previous, serverKeys, rotation.transition.stopAt, rotation.transition.signature)
     }
 
     // Bring the database up to date before serving; a failure stops the server.

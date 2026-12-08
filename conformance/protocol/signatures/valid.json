@@ -1,0 +1,10 @@
+{
+  "description": "A valid Ed25519 signature from seed 07\u00d732 over the message 'srs edge case'",
+  "operation": "accounts.verify-certificate",
+  "input": {
+    "identityPublic": "ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c",
+    "certificate": "73727320656467652063617365",
+    "signature": "286bbe16eda90a32eda07a3494b7d6294b1bce53b13206b203205882852023ace68c3679bf5d4035d9359efc7318e254d093d3268e98c65fdb80ca475a254f0f"
+  },
+  "output": true
+}

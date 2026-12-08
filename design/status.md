@@ -24,7 +24,12 @@ Status: **Implemented** — kept current with every change.
   together; both are tested in headless Chrome, including without
   `crypto.subtle`.
 - Conformance: a protocol suite of frozen fixtures, including the published
-  Noise vectors.
+  Noise vectors and strict Ed25519 edge cases.
+- The protocol in Rust (`crates/srs-protocol`): it passes the protocol suite
+  natively and as WebAssembly, and with `SRS_IMPL_PROTOCOL=rust` the server
+  runs its protocol through the native module (`crates/srs-native`) and passes
+  every test. `spec/native-protocol.test.ts` compares the two implementations
+  on random and malformed inputs.
 
 ## Specified, not built
 
@@ -44,8 +49,16 @@ Everything with state **Next**, **Later** or **Open** in [Roadmap](#roadmap).
   per-table Typst `columns:` settings are not carried over.
 - The branding chapter describes the two logo specimens rather than printing
   them; the title page remains the rendered example.
+- The native module is built and tested on Linux. CI builds it on macOS and
+  Windows, which closes v0.8.0 once it passes there.
+- The WebAssembly build exposes only the conformance runner; the browser
+  client keeps using the TypeScript protocol until its API is added.
 
 ## Open questions
+
+- How compiled Rust code reaches projects that install SRS from a GitHub tag:
+  native modules per platform committed, attached to releases, or built on
+  install. Needed before the native module is on by default.
 
 ## How the protocol is checked
 

@@ -5,10 +5,13 @@
 
 pub mod accounts;
 pub mod bearer;
+#[cfg(feature = "conformance")]
+pub mod conformance;
 pub mod encoding;
 pub mod envelope;
 pub mod error;
 pub mod noise;
+pub mod replay;
 pub mod server_keys;
 
 pub use error::ProtocolError;

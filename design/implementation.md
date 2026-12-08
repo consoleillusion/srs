@@ -128,6 +128,12 @@ its conformance suite and differential tests, then to `rust`. The TypeScript
 version of a piece is deleted one release after the Rust one becomes the
 default.
 
+`src/native/protocol.ts` reads `SRS_IMPL_PROTOCOL` and hands the server its
+protocol functions from TypeScript or from Rust, with the same shapes and
+error codes; server code imports protocol functions from there, and the
+browser client keeps importing `src/protocol/`. Later pieces get a module of
+their own the same way.
+
 Pieces are replaced in this order. Each is mostly pure logic with a narrow
 interface, so each can be swapped without touching the others.
 

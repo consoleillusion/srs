@@ -6,6 +6,16 @@ done-when condition. Versions follow semantic versioning; from v1.0.0 a
 breaking change to the HTTP API, the protocol or the schema keywords needs a
 new major version.
 
+## v0.8.1: srs-protocol
+
+The wire protocol in Rust (`crates/srs-protocol`): encodings, certificates,
+server keys, the Noise NK handshake, envelopes, the replay window, account
+messages, request signing and bearer signing. It passes every protocol
+conformance case natively and as WebAssembly (`bun run build:wasm`). With
+`SRS_IMPL_PROTOCOL=rust` the server uses it through the native module
+(`bun run build:native`) and passes every test; the default stays `ts`. New
+protocol cases pin strict Ed25519 verification.
+
 ## v0.7.3: Book matches code
 
 `bun run docs:check` checks every path, script and command the design book

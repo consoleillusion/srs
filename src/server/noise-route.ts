@@ -1,19 +1,11 @@
 import type { Hono } from 'hono'
 import { bytesToHex } from '@noble/hashes/utils.js'
-import
-  { decodeRequest
-  , encodeResponse
-  , open
-  , parseEnvelope
-  , REQUEST_HEADERS
-  , RESPONSE_HEADERS
-  , seal
-  , type SealedRequest
-  } from '../protocol/envelope.ts'
+import { REQUEST_HEADERS, RESPONSE_HEADERS, type SealedRequest } from '../protocol/envelope.ts'
 import { errorDocument, jsonApi } from './app/document.ts'
 import type { Channel, ChannelStore } from './channels.ts'
 import { INNER, type AppContext, type Env, type InnerRequest } from './context.ts'
 import { NOISE_MEDIA_TYPE } from './noise-handshake.ts'
+import { protocol } from '../native/protocol.ts'
 
 /** Origin given to decrypted requests; never seen on the network. */
 const INNER_ORIGIN = 'http://srs.channel'
@@ -49,9 +41,9 @@ export const registerEnvelopeRoute =
         jsonApi(c, errorDocument(status, status === 401 ? 'Unauthorized' : status === 409 ? 'Conflict' : 'Bad Request', detail), status)
 
     app.post('/noise', async c => {
-      let envelope: ReturnType<typeof parseEnvelope>
+      let envelope: ReturnType<typeof protocol.parseEnvelope>
       try {
-        envelope = parseEnvelope(new Uint8Array(await c.req.arrayBuffer()))
+        envelope = protocol.parseEnvelope(new Uint8Array(await c.req.arrayBuffer()))
       } catch {
         return clear(c, 400, 'Invalid envelope')
       }
@@ -62,7 +54,7 @@ export const registerEnvelopeRoute =
 
       let request: SealedRequest
       try {
-        request = decodeRequest(open(channel.clientToServer, channel.sid, envelope.n, envelope.ciphertext))
+        request = protocol.decodeRequest(protocol.open(channel.clientToServer, channel.sid, envelope.n, envelope.ciphertext))
       } catch {
         // Not authenticated: the counter is not burned, so a forgery cannot use it up.
         return clear(c, 400, 'Invalid envelope')
@@ -72,8 +64,8 @@ export const registerEnvelopeRoute =
       const reply =
         async (status: number, headers: [string, string][], body: Uint8Array) =>
           c.body(
-            seal(channel.serverToClient, channel.sid, envelope.n
-              , encodeResponse({ status, headers, body, signature: new Uint8Array(0) })).slice().buffer as ArrayBuffer
+            protocol.seal(channel.serverToClient, channel.sid, envelope.n
+              , protocol.encodeResponse({ status, headers, body, signature: new Uint8Array(0) })).slice().buffer as ArrayBuffer
             , 200
             , { 'content-type': NOISE_MEDIA_TYPE, 'cache-control': 'no-store' })
 

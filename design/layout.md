@@ -28,7 +28,8 @@ src/
   serverless.ts    the request handler for serverless platforms
   index.ts         public library exports
 scripts/           `bun run try`, test-remote.ts, check-package.ts, check-book.ts,
-                   build-native.ts, and conformance-case.ts for writing new cases
+                   build-native.ts, build-wasm.ts, and conformance-case.ts for
+                   writing new cases
 spec/              end-to-end tests through the app, and the browser test
   conformance/     the TypeScript runner for conformance/
   fixtures/        schemas and databases the tests use
@@ -44,6 +45,7 @@ conformance/       language-neutral conformance suites
 crates/            Rust crates (v0.8)
   srs-native/      the Node-API module Bun loads during the replacement
   srs-protocol/    the wire protocol; tests/conformance.rs runs conformance/protocol/
+  srs-protocol-wasm/ the protocol as WebAssembly (bun run build:wasm)
 Cargo.toml         the Rust workspace
 .github/workflows/ CI
 Containerfile      container image (Podman or Docker)

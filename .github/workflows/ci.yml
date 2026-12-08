@@ -98,6 +98,45 @@ jobs:
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
       - run: bun run build:native
-      - run: bun test spec/native.test.ts
+      - run: bun test spec/native.test.ts spec/native-protocol.test.ts
         env:
           SRS_NATIVE_REQUIRED: '1'
+
+  # Every test with the server on the Rust protocol (roadmap v0.8.1).
+  rust-protocol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - run: bun run build:native
+      - run: bun test
+        env:
+          SRS_IMPL_PROTOCOL: rust
+          SRS_NATIVE_REQUIRED: '1'
+
+  # The protocol as WebAssembly passes every protocol case (roadmap v0.8.1).
+  protocol-wasm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      # Must match the wasm-bindgen crate version in Cargo.lock.
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen@0.2.130
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - run: bun run build:wasm
+      - run: bun test spec/protocol-wasm.test.ts
+        env:
+          SRS_WASM_REQUIRED: '1'

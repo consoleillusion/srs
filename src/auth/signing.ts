@@ -2,8 +2,9 @@ import { publicUrl, type AppContext, type Next } from '../server/context.ts'
 import type { RowDatabase } from '../server/database.ts'
 import { unauthorized } from '../server/errors.ts'
 import { insert } from '../server/sql.ts'
-import { ed25519Verify, signingMessage } from '../client/crypto.ts'
+import { signingMessage } from '../client/crypto.ts'
 import { parsePublicJwk } from './keys.ts'
+import { protocol } from '../native/protocol.ts'
 
 // One implementation of the signed bytes, shared with the client so they cannot drift
 export { signingMessage }
@@ -39,7 +40,7 @@ export const verifySignedRequest =
     const url = publicUrl(c)
     const body = new Uint8Array(await c.req.raw.clone().arrayBuffer())
     const message =
-      signingMessage(
+      protocol.signingMessage(
         { method: c.req.method
         , path: url.pathname + url.search
         , sessionId: c.get('sessionId') as string
@@ -48,7 +49,7 @@ export const verifySignedRequest =
         , body
         })
     const bytes = Buffer.from(signature, 'base64url')
-    if (!ed25519Verify(bytes, message, publicKey))
+    if (!protocol.ed25519Verify(bytes, message, publicKey))
       throw unauthorized('Request signature is invalid')
 
     // Only a valid signature burns a nonce, so forged requests cannot use up nonces.

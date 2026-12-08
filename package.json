@@ -1,6 +1,6 @@
 {
   "name": "srs",
-  "version": "0.7.3",
+  "version": "0.8.1",
   "description": "JSON Schema in, JSON:API server out (Bun, Hono, Turso/SQLite)",
   "repository": {
     "type": "git",
@@ -45,7 +45,8 @@
     "try": "bun scripts/try.ts",
     "test:remote": "bun scripts/test-remote.ts",
     "check:package": "bun scripts/check-package.ts",
-    "build:native": "bun scripts/build-native.ts"
+    "build:native": "bun scripts/build-native.ts",
+    "build:wasm": "bun scripts/build-wasm.ts"
   },
   "dependencies": {
     "@apidevtools/json-schema-ref-parser": "^16.0.7",

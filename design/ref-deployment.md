@@ -208,6 +208,9 @@ defaults.
 | `SRS_BACKUP_KEEP` |  |  |
 | `7` |  |  |
 | Newest backups to keep |  |  |
+| `SRS_IMPL_PROTOCOL` |  |  |
+| `ts` |  |  |
+| `rust` runs the protocol (Noise handshake, envelopes, replay window, account messages and signatures) in Rust through the native module, which must be built with `bun run build:native`; the server does not start without it |  |  |
 
 The server refuses to start without `OPAQUE_SERVER_SETUP`, and, in the
 `noise` transport, without `SRS_SERVER_KEYS`.

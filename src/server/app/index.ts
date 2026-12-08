@@ -16,13 +16,12 @@ import { registerHandshake } from '../noise-handshake.ts'
 import { registerEnvelopeRoute } from '../noise-route.ts'
 import { registerChannelAccounts } from '../../auth/channel-accounts.ts'
 import { registerChannelLifecycle } from '../../auth/channel-lifecycle.ts'
-import { requestMessage } from '../../protocol/accounts.ts'
-import { ed25519Verify } from '../../client/crypto.ts'
 import { crudHandlers } from './crud.ts'
 import { errorDocument, jsonApi } from './document.ts'
 import { createGuard, rolesOf } from './guard.ts'
 import { relationshipHandlers } from './relationships.ts'
 import { createServices } from './services.ts'
+import { protocol } from '../../native/protocol.ts'
 
 export { operationOf } from './negotiate.ts'
 
@@ -136,10 +135,10 @@ export const createApp =
               if (!channel.login) return { signed: false }
               const contentType = request.headers.find(([name]) => name === 'content-type')?.[1] ?? ''
               const signedMessage =
-                requestMessage(
+                protocol.requestMessage(
                   { h: channel.handshakeHash, sid: channel.sid, n, method: request.method
                   , path: request.path, contentType, body: request.body })
-              return ed25519Verify(request.signature, signedMessage, channel.login.sessionPublic)
+              return protocol.ed25519Verify(request.signature, signedMessage, channel.login.sessionPublic)
                 ? { signed: true, signature: request.signature, signedMessage }
                 : { signed: false, rejected: true }
             }

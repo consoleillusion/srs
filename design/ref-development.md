@@ -6,7 +6,10 @@ Status: **Implemented**.
 ## Requirements
 - Bun 1.4 or newer;
 - a writable folder for the SQLite database;
-- for the Rust work only, a Rust toolchain (`cargo`).
+- for the Rust work only, a Rust toolchain (`cargo`); for the WebAssembly
+  build, also the target `wasm32-unknown-unknown` and the `wasm-bindgen`
+  command at the version in `Cargo.lock`
+  (`cargo install wasm-bindgen-cli --version 0.2.130`).
 
 ## Running the CLI
 
@@ -171,10 +174,18 @@ server is open.
 `bun run build:native` builds `crates/srs-native` in release mode and copies it
 into `native/`, named for the platform and architecture, where
 `src/native/index.ts` loads it. Nothing depends on it yet: without it, SRS runs
-on TypeScript alone, and `spec/native.test.ts` skips its cases. With
+on TypeScript alone, and `spec/native.test.ts` and
+`spec/native-protocol.test.ts` skip their cases. With
 `SRS_NATIVE_REQUIRED=1`, as in CI, a missing module fails the test. The cases
 check the module against the TypeScript code and the protocol fixtures. The
 module loads in Bun and in Node.
+
+`SRS_IMPL_PROTOCOL=rust bun run test` runs every test with the server on the
+Rust protocol.
+
+`bun run build:wasm` builds the protocol as WebAssembly into `wasm/`, and
+`spec/protocol-wasm.test.ts` runs every protocol case through it
+(`SRS_WASM_REQUIRED=1` makes a missing build fail).
 
 ### The Rust crates
 `cargo test --workspace` runs the Rust tests, including

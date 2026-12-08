@@ -1,0 +1,10 @@
+{
+  "description": "A public key of order 8, R the identity and S zero: refused because the key has small order",
+  "operation": "accounts.verify-certificate",
+  "input": {
+    "identityPublic": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+    "certificate": "73727320656467652063617365",
+    "signature": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "output": false
+}

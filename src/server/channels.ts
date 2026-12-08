@@ -7,9 +7,9 @@
  */
 import { bytesToHex } from '@noble/hashes/utils.js'
 import type { HandshakeResult } from '../protocol/noise.ts'
-
-/** Size of the replay window in counters. */
-export const REPLAY_WINDOW = 1024n
+import type { ReplayWindow } from '../protocol/replay.ts'
+export { REPLAY_WINDOW } from '../protocol/replay.ts'
+import { protocol } from '../native/protocol.ts'
 /** An unauthenticated channel ends after this long. */
 export const UNAUTHENTICATED_TTL_MS = 10 * 60_000
 /** Every channel ends after this long. */
@@ -36,8 +36,8 @@ export type Channel =
   , serverToClient: Uint8Array
   , handshakeHash: Uint8Array
   , createdAt: number
-  , highest: bigint
-  , seen: bigint
+  /** Counters already used on this channel. */
+  , window: ReplayWindow
   , requests: bigint
   , login?: ChannelLogin
   /** Set when a login succeeded for a user whose identity key is revoked: only re-keying is allowed. */
@@ -101,8 +101,7 @@ export const createChannelStore =
             , serverToClient: result.responderToInitiator
             , handshakeHash: result.handshakeHash
             , createdAt: now
-            , highest: -1n
-            , seen: 0n
+            , window: protocol.createReplayWindow()
             , requests: 0n
             }
           channels.set(channel.sidHex, channel)
@@ -118,21 +117,9 @@ export const createChannelStore =
           }
           return channel
         }
-      , fresh: (channel, n) => {
-          if (n < 0n) return false
-          if (n > channel.highest) return true
-          const offset = channel.highest - n
-          if (offset >= REPLAY_WINDOW) return false
-          return ((channel.seen >> offset) & 1n) === 0n
-        }
+      , fresh: (channel, n) => channel.window.fresh(n)
       , accept: (channel, n) => {
-          if (n > channel.highest) {
-            const shift = channel.highest < 0n ? REPLAY_WINDOW : n - channel.highest
-            channel.seen = shift >= REPLAY_WINDOW ? 1n : ((channel.seen << shift) | 1n) & ((1n << REPLAY_WINDOW) - 1n)
-            channel.highest = n
-          } else {
-            channel.seen |= 1n << (channel.highest - n)
-          }
+          channel.window.accept(n)
           channel.requests += 1n
         }
       , endLogin: loginId => {

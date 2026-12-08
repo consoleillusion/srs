@@ -9,8 +9,8 @@
 import * as opaque from '@serenity-kit/opaque'
 import type { Hono } from 'hono'
 import { sha256 } from '@noble/hashes/sha2.js'
-import { base64UrlToBytes, bytesToBase64Url, ed25519Verify, randomBytes } from '../client/crypto.ts'
-import { registrationProofMessage, WRAPPED_IDENTITY_LENGTH } from '../protocol/accounts.ts'
+import { base64UrlToBytes, bytesToBase64Url, randomBytes } from '../client/crypto.ts'
+import { WRAPPED_IDENTITY_LENGTH } from '../protocol/accounts.ts'
 import type { ChannelStore } from '../server/channels.ts'
 import type { AppContext, Env } from '../server/context.ts'
 import type { RowDatabase } from '../server/database.ts'
@@ -23,6 +23,7 @@ import { isObject } from '../server/guard.ts'
 import { bytes, channelOf, probeRecord, replaceOpaqueRecord, uuidOrBadRequest } from './channel-accounts.ts'
 import { createDeps } from './service/deps.ts'
 import { inTransaction, iso, opaqueStep, parseStored, REGISTRATION_TTL_MS } from './service/helpers.ts'
+import { protocol } from '../native/protocol.ts'
 
 /** How long an admin reset token is valid. */
 export const RESET_TOKEN_TTL_MS = 60 * 60_000
@@ -81,7 +82,7 @@ const newIdentity =
     if (identityPublic.length !== 32) throw badRequest('"identityPublic" must be 32 bytes', 'identityPublic')
     if (wrapped.length !== WRAPPED_IDENTITY_LENGTH) throw badRequest('"wrappedIdentity" has the wrong length', 'wrappedIdentity')
     const proof = bytes(String(input.proof), 'proof')
-    if (!ed25519Verify(proof, registrationProofMessage(h, userId, username, identityPublic), identityPublic))
+    if (!protocol.ed25519Verify(proof, protocol.registrationProofMessage(h, userId, username, identityPublic), identityPublic))
       throw badRequest('"proof" does not verify', 'proof')
     return { identityPublic, wrapped }
   }

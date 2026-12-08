@@ -1,10 +1,10 @@
 import type { Context, Hono } from 'hono'
 import { randomBytes } from '../client/crypto.ts'
-import { keyPairFromPrivate, responder } from '../protocol/noise.ts'
-import { srsPrologue, type ServerKeys } from '../protocol/server-keys.ts'
+import type { ServerKeys } from '../protocol/server-keys.ts'
 import { errorDocument, jsonApi } from './app/document.ts'
 import type { ChannelStore } from './channels.ts'
 import type { AppContext, Env } from './context.ts'
+import { protocol, type ServerHandshake } from '../native/protocol.ts'
 
 /** Media type of Noise handshake messages and envelopes. */
 export const NOISE_MEDIA_TYPE = 'application/vnd.srs.noise'
@@ -58,7 +58,7 @@ export const registerHandshake =
       }) => {
     const bundles =
       [ options.serverKeys, ...(options.previous ? [options.previous.keys] : []) ]
-        .map(keys => ({ keys, prologue: srsPrologue(keys), staticKey: keyPairFromPrivate(keys.x25519Private) }))
+        .map(keys => ({ keys, prologue: protocol.srsPrologue(keys), staticKey: protocol.keyPairFromPrivate(keys.x25519Private) }))
     const allow = createWindowLimiter(options.perMinute ?? DEFAULT_HANDSHAKES_PER_MINUTE)
     const failed = (c: AppContext) => jsonApi(c, errorDocument(400, 'Bad Request', 'Handshake failed'), 400)
 
@@ -70,10 +70,10 @@ export const registerHandshake =
       if (message.length !== MESSAGE_1_LENGTH) return failed(c)
 
       // Try the current bundle, then the previous one while a rotation is in progress.
-      let handshake: ReturnType<typeof responder> | undefined
+      let handshake: ServerHandshake | undefined
       for (const [index, bundle] of bundles.entries()) {
         if (index > 0 && Date.now() >= options.previous!.until) break
-        const attempt = responder({ prologue: bundle.prologue, staticKey: bundle.staticKey })
+        const attempt = protocol.responder({ prologue: bundle.prologue, staticKey: bundle.staticKey })
         try {
           // Message 1 carries no payload in this version.
           if (attempt.readMessage1(message).length !== 0) return failed(c)

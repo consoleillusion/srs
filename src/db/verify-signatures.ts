@@ -5,11 +5,10 @@
  * @module
  */
 import { sha256 } from '@noble/hashes/sha2.js'
-import { base64UrlToBytes, ed25519Verify } from '../client/crypto.ts'
-import { verifyCertificate } from '../protocol/accounts.ts'
-import { decodeCertificate, splitLengthPrefixed } from '../protocol/encoding.ts'
+import { base64UrlToBytes } from '../client/crypto.ts'
 import type { RowDatabase } from '../server/database.ts'
 import { canonicalUuid } from '../server/uuid.ts'
+import { protocol } from '../native/protocol.ts'
 
 /** The outcome for one retained signature. */
 export type SignatureCheckResult =
@@ -42,7 +41,7 @@ const checkRow =
     if (!certRow) return fail('certificate not found')
     const stored = JSON.parse(String(certRow.material)) as { certificate: string, signature: string, identityKey: string, acceptedAt: number }
     const certificate = base64UrlToBytes(stored.certificate)
-    const cert = decodeCertificate(certificate)
+    const cert = protocol.decodeCertificate(certificate)
 
     const identity =
       await db.get(
@@ -52,18 +51,18 @@ const checkRow =
     if (!(identity.user_id instanceof Uint8Array) || !same(identity.user_id, cert.userId))
       return fail('identity key belongs to another user')
     const identityPublic = base64UrlToBytes(JSON.parse(String(identity.jwk)).x)
-    if (!verifyCertificate(identityPublic, certificate, base64UrlToBytes(stored.signature)))
+    if (!protocol.verifyCertificate(identityPublic, certificate, base64UrlToBytes(stored.signature)))
       return fail('certificate signature does not verify')
     if (identity.revoked_at !== null && identity.revoked_at !== undefined
         && Number(identity.revoked_at) <= stored.acceptedAt)
       return fail('certificate accepted after its identity key was revoked')
 
     const message = base64UrlToBytes(row.signed_message)
-    if (!ed25519Verify(base64UrlToBytes(row.signature), message, cert.sessionPublic))
+    if (!protocol.ed25519Verify(base64UrlToBytes(row.signature), message, cert.sessionPublic))
       return fail('request signature does not verify')
 
     // The signed message ends with the SHA-256 of the body; check the retained body matches.
-    const fields = splitLengthPrefixed(message, 8)
+    const fields = protocol.splitLengthPrefixed(message, 8)
     const body = typeof row.body === 'string' ? new TextEncoder().encode(row.body) : new Uint8Array(0)
     if (!same(fields[7]!, sha256(body))) return fail('retained body does not match the signed hash')
     if (!same(fields[1]!, cert.h) || !same(fields[2]!, cert.sid)) return fail('signed message names another channel')

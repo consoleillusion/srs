@@ -16,7 +16,11 @@ request and response, and carries forward secrecy. TLS is not required.
 - Handshake: `Noise_NK_25519_ChaChaPoly_BLAKE2s`.
 - Prologue: the ASCII string `srs-noise-v1` followed by the 32-byte server key
   fingerprint.
-- Signatures ([Signed requests](#requests)): Ed25519.
+- Signatures ([Signed requests](#requests)): Ed25519, verified strictly: `S`
+  must be below the group order, keys and `R` must be canonical encodings, and
+  keys or `R` of small order are refused. The cases in
+  `conformance/protocol/signatures/` pin this for every implementation.
+- X25519 keys of low order are refused (`invalid-key`).
 - Hashes outside Noise: SHA-256. Key derivation: HKDF-SHA256.
 
 NK is the pattern for a client that knows the server's static key in advance

@@ -9,15 +9,7 @@
 import * as opaque from '@serenity-kit/opaque'
 import type { Hono } from 'hono'
 import { base64UrlToBytes, bytesToBase64Url } from '../client/crypto.ts'
-import { decodeCertificate } from '../protocol/encoding.ts'
-import
-  { equalBytes
-  , loginBinder
-  , registrationProofMessage
-  , verifyCertificate
-  , WRAPPED_IDENTITY_LENGTH
-  } from '../protocol/accounts.ts'
-import { ed25519Verify } from '../client/crypto.ts'
+import { equalBytes, WRAPPED_IDENTITY_LENGTH } from '../protocol/accounts.ts'
 import type { ChannelStore } from '../server/channels.ts'
 import { innerOf, type AppContext, type Env } from '../server/context.ts'
 import type { RowDatabase } from '../server/database.ts'
@@ -29,6 +21,7 @@ import { createDeps } from './service/deps.ts'
 import { inTransaction, iso, mapWriteError, opaqueStep, parseStored, REGISTRATION_TTL_MS, LOGIN_TTL_MS } from './service/helpers.ts'
 import type { Limits } from './limits.ts'
 import { isObject } from '../server/guard.ts'
+import { protocol } from '../native/protocol.ts'
 
 /** How long a login lasts. */
 export const LOGIN_RECORD_TTL_MS = 24 * 60 * 60_000
@@ -169,8 +162,8 @@ export const registerChannelAccounts =
           throw new Error('Stored registration state is invalid')
 
         const userId = uuidToBuffer(pending.userId)
-        const message = registrationProofMessage(inner.channel.handshakeHash, userId, pending.username, identityPublic)
-        if (!ed25519Verify(proof, message, identityPublic))
+        const message = protocol.registrationProofMessage(inner.channel.handshakeHash, userId, pending.username, identityPublic)
+        if (!protocol.ed25519Verify(proof, message, identityPublic))
           throw badRequest('"proof" does not verify', 'proof')
 
         // Reject unusable records now; the throw rolls the consume back.
@@ -250,7 +243,7 @@ export const registerChannelAccounts =
       const binder = bytes(input.binder!, 'binder')
       const bound =
         sessionKey !== undefined
-        && equalBytes(binder, loginBinder(sessionKey, inner.channel.handshakeHash, inner.channel.sid))
+        && equalBytes(binder, protocol.loginBinder(sessionKey, inner.channel.handshakeHash, inner.channel.sid))
       if (!bound) {
         await throttle.fail(id.toLowerCase())
         await record('login_failed', login.user_id)
@@ -295,9 +288,9 @@ export const registerChannelAccounts =
       const refused = () => unauthorized('Invalid session certificate')
       if (inner.channel.login) throw conflict('This channel is already logged in')
 
-      let cert: ReturnType<typeof decodeCertificate>
+      let cert: ReturnType<typeof protocol.decodeCertificate>
       try {
-        cert = decodeCertificate(certificate)
+        cert = protocol.decodeCertificate(certificate)
       } catch {
         throw refused()
       }
@@ -318,7 +311,7 @@ export const registerChannelAccounts =
         throw refused()
 
       const identity = await currentIdentity(db, cert.userId)
-      if (!identity || !verifyCertificate(identityPublicOf(identity), certificate, signature)) throw refused()
+      if (!identity || !protocol.verifyCertificate(identityPublicOf(identity), certificate, signature)) throw refused()
 
       const certificateId = newUuid()
       await insertKey(db,
