@@ -1,7 +1,7 @@
 # Encrypted fields
 <!--raw-typst <encrypted-fields> -->
 
-Status: **Specified**. Built after v1.0 (roadmap v1.4). Nothing here changes the
+Status: **Specified**. Built after v1.0 (roadmap v1.3). Nothing here changes the
 v1 wire format: it adds new labels beside it (D056).
 
 ## Decision

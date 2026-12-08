@@ -7,8 +7,8 @@ Status: **Implemented** — this is the live list of work.
 
 - Work is grouped into release series. Each series is a minor version
   (`v0.3`) and each task in it is a patch version (`v0.3.4`). Versions follow
-  semantic versioning; `v1.0.0` is the stable TypeScript release with a frozen
-  wire format.
+  semantic versioning; `v1.0.0` is the Rust release, after it has run in
+  production for thirty days.
 - When a task is done, the `version` in `package.json` is set to the task's
   version and the commit is tagged with it (`git tag v0.3.4`). The current
   version is the last task done.
@@ -34,12 +34,13 @@ Status: **Implemented** — this is the live list of work.
 | v0.4 | Schema authoring workflow and existing databases | Done |
 | v0.5 | Conformance suites | Done |
 | v0.6 | Wire-format freeze and real use | Done |
-| v0.7 | Release readiness: the steps to v1.0.0 | Next |
-| v1.0 | Stable TypeScript release | Later |
-| v1.1 | Rust, piece by piece | Later |
-| v1.2 | Pluggable databases | Later |
-| v1.3 | JSON:API 1.1 and Dhall schemas | Later |
-| v1.4 | Encrypted fields | Later |
+| v0.7 | TypeScript release readiness | Done |
+| v0.8 | Rust, piece by piece | Next |
+| v0.9 | Thirty days of Rust in production | Later |
+| v1.0 | Stable release: the tested Rust version | Later |
+| v1.1 | Pluggable databases | Later |
+| v1.2 | JSON:API 1.1 and Dhall schemas | Later |
+| v1.3 | Encrypted fields | Later |
 | v2.0 | Post-quantum cryptography | Later |
 
 ## v0.1 — Core
@@ -137,10 +138,10 @@ Defined in [Implementation plan](#implementation). Protocol fixtures are written
 | v0.6.9 | Turso Cloud | Every uuid is made in code, since Turso Cloud's `uuid7()` returns text; statements and transactions retry when the remote connection drops before `COMMIT`. | Done |
 | v0.6.10 | Markdown design book | Every chapter is a `design/*.md` file, `design/index.typ` is the only Typst source and renders them with cmarker, `bun run design` writes `dist/srs.pdf`, and the book's contributor rules and references name Markdown. | Done |
 
-## v0.7 — Release readiness
+## v0.7 — TypeScript release readiness
 
-Each step is a condition of v1.0.0. A step is done only when its check passes
-as written.
+Readies the TypeScript server, which the Rust server is checked against. A
+step is done only when its check passes as written.
 
 | **Version** | **Task** | **Done when** | **State** |
 | --- | --- | --- | --- |
@@ -148,15 +149,34 @@ as written.
 | v0.7.1 | Publish command | `srs publish <database>` builds the site's database in a local file, loads it from a source (`--from` an SQLite file, or `--data` a directory of JSON:API documents), checks it, and uploads it with `turso db import` under a new name, never replacing a database that holds rows. It prints the URL and a new token. | Done |
 | v0.7.2 | Import reads Turso files | `srs import --data` reads SQLite files written by the Turso engine, including its custom column types, as well as plain SQLite. | Done |
 | v0.7.3 | Book matches code | Every **Implemented** claim in the book names a file or test that exists and passes; every **Specified** claim is marked as such; every command and path in the book is checked by the docs check (D065, `scripts/check-book.ts`). | Done |
-| v0.7.4 | Thirty days in use | techstudy.app runs one SRS version for 30 consecutive days with no SRS change made for it. Any SRS fix the site needs restarts the count. Security fixes are made at once and also restart it. | Next |
 
-## v1.0 — Stable TypeScript release
+## v0.8 — Rust, piece by piece
 
-`v1.0.0` means the quiz site has run on SRS for thirty days (v0.7.4) with
-every other step done (D067). Until then versions go up as usual. The
-maintainer tags `v1.0.0` when the thirty days are over, on the last v0.7
-version: no code changes between the two. Projects install SRS from GitHub by
-its version tag.
+Order and switching rules in [Implementation plan](#implementation). The TypeScript server
+of v0.7 is the reference every Rust piece is checked against.
+
+| **Version** | **Task** | **Done when** | **State** |
+| --- | --- | --- | --- |
+| v0.8.0 | Native-module proof of concept | A `napi-rs` module (`crates/srs-native`) loads in Bun on Linux, macOS and Windows and is built in CI. If Bun's Node-API support is insufficient, this is recorded and the plan is revisited before v0.8.1. | Next |
+| v0.8.1 | `srs-protocol` | Passes the protocol suite natively and as WebAssembly; `SRS_IMPL_PROTOCOL=rust` passes all tests. | Later |
+| v0.8.2 | `srs-schema` | Passes the schema engine suite; `SRS_IMPL_SCHEMA=rust`. | Later |
+| v0.8.3 | `srs-query` | Passes the query suite; `SRS_IMPL_QUERY=rust`. | Later |
+| v0.8.4 | Access decisions | Passes the access suite; `SRS_IMPL_ACCESS=rust`. | Later |
+| v0.8.5 | `srs-store` | Rust owns the database, the embedded file and a remote Turso database chosen by `SRS_DATABASE_URL` and `SRS_DATABASE_TOKEN` as the TypeScript server does (v0.6.2); all suites pass on both. | Later |
+| v0.8.6 | `srs-server` | The Rust binary passes the HTTP suite with no Bun process; released as a static binary. | Later |
+
+## v0.9 — Thirty days of Rust in production
+
+| **Version** | **Task** | **Done when** | **State** |
+| --- | --- | --- | --- |
+| v0.9.0 | Rust in production | techstudy.app is served by the Rust binary of v0.8.6, with no TypeScript server, in production. | Later |
+| v0.9.1 | Thirty days | techstudy.app runs one Rust version in production for 30 consecutive days. That version is the one tagged `v1.0.0`, so any change to it starts the count again. | Later |
+
+## v1.0 — Stable release
+
+`v1.0.0` is the Rust version that ran techstudy.app in production for thirty
+days (v0.9.1). The maintainer tags it on that version: no code changes between
+the two. Projects install SRS from GitHub by its version tag.
 
 From v1.0.0 on:
 - The wire format is frozen ([Implementation plan](#implementation), D056). A breaking change to the
@@ -166,59 +186,44 @@ From v1.0.0 on:
 - Every release has a `CHANGELOG.md` entry and passes every suite on the
   embedded database and on Turso Cloud (v0.7.0).
 
-## v1.1 — Rust, piece by piece
-
-Order and switching rules in [Implementation plan](#implementation). Starts after v1.0.0.
+## v1.1 — Pluggable databases
 
 | **Version** | **Task** | **Done when** | **State** |
 | --- | --- | --- | --- |
-| v1.1.0 | Native-module proof of concept | A `napi-rs` module loads in Bun on Linux, macOS and Windows and is built in CI. If Bun's Node-API support is insufficient, this is recorded and the plan is revisited before v1.1.1. | Later |
-| v1.1.1 | `srs-protocol` | Passes the protocol suite natively and as WebAssembly; `SRS_IMPL_PROTOCOL=rust` passes all tests. | Later |
-| v1.1.2 | `srs-schema` | Passes the schema engine suite; `SRS_IMPL_SCHEMA=rust`. | Later |
-| v1.1.3 | `srs-query` | Passes the query suite; `SRS_IMPL_QUERY=rust`. | Later |
-| v1.1.4 | Access decisions | Passes the access suite; `SRS_IMPL_ACCESS=rust`. | Later |
-| v1.1.5 | `srs-store` | Rust owns the database; all suites pass. | Later |
-| v1.1.6 | `srs-server` | The Rust binary passes the HTTP suite with no Bun process; released as a static binary. | Later |
+| v1.1.0 | Choose the SQL layer | A decision row selects `sqlx`, `sea-query` or both. | Later |
+| v1.1.1 | PostgreSQL | Every suite passes against PostgreSQL. | Later |
+| v1.1.2 | MySQL | Every suite passes against MySQL. | Later |
+| v1.1.3 | Several processes | Open: shared replay windows, channel state and rate limits are designed before this is built. | Open |
+| v1.1.4 | Import from other databases | the `import` command reads PostgreSQL and MySQL sources, by URL. | Later |
 
-## v1.2 — Pluggable databases
+## v1.2 — JSON:API 1.1 and Dhall schemas
 
-| **Version** | **Task** | **Done when** | **State** |
-| --- | --- | --- | --- |
-| v1.2.0 | Database settings in Rust | `srs-store` reads `SRS_DATABASE_URL` and `SRS_DATABASE_TOKEN` as the TypeScript server does (v0.6.2). | Later |
-| v1.2.1 | Choose the SQL layer | A decision row selects `sqlx`, `sea-query` or both. | Later |
-| v1.2.2 | PostgreSQL | Every suite passes against PostgreSQL. | Later |
-| v1.2.3 | MySQL | Every suite passes against MySQL. | Later |
-| v1.2.4 | Several processes | Open: shared replay windows, channel state and rate limits are designed before this is built. | Open |
-| v1.2.5 | Import from other databases | the `import` command reads PostgreSQL and MySQL sources, by URL. | Later |
-
-## v1.3 — JSON:API 1.1 and Dhall schemas
-
-Additions only: clients of the 1.0 API keep working. Starts after v1.1.
+Additions only: clients of the 1.0 API keep working. Starts after v1.0.
 
 | **Version** | **Task** | **Done when** | **State** |
 | --- | --- | --- | --- |
-| v1.3.0 | JSON:API 1.1 | The server reports `jsonapi.version` `1.1`; accepts the `ext` and `profile` media type parameters and answers 415 or 406 for extensions it does not support, as 1.1 requires; accepts `lid` in create documents so a request can refer to a resource it creates; the HTTP suite covers each. | Later |
-| v1.3.1 | Atomic operations | The atomic operations extension (`https://jsonapi.org/ext/atomic`): several creates, updates and deletes in one request, applied in one transaction, each checked against access rules and audited, with `lid` references between them. | Later |
-| v1.3.2 | Dhall schema files | `.dhall` files are read beside `.json` and `.yaml`, evaluated to JSON Schema and checked by the meta-schema; a typed Dhall package for SRS keywords (`x-access`, `x-relations`, …) lets mistakes fail before `init`. The schema fingerprint covers the evaluated schema, so formatting changes do not force a migration. | Later |
+| v1.2.0 | JSON:API 1.1 | The server reports `jsonapi.version` `1.1`; accepts the `ext` and `profile` media type parameters and answers 415 or 406 for extensions it does not support, as 1.1 requires; accepts `lid` in create documents so a request can refer to a resource it creates; the HTTP suite covers each. | Later |
+| v1.2.1 | Atomic operations | The atomic operations extension (`https://jsonapi.org/ext/atomic`): several creates, updates and deletes in one request, applied in one transaction, each checked against access rules and audited, with `lid` references between them. | Later |
+| v1.2.2 | Dhall schema files | `.dhall` files are read beside `.json` and `.yaml`, evaluated to JSON Schema and checked by the meta-schema; a typed Dhall package for SRS keywords (`x-access`, `x-relations`, …) lets mistakes fail before `init`. The schema fingerprint covers the evaluated schema, so formatting changes do not force a migration. | Later |
 
-## v1.4 — Encrypted fields
+## v1.3 — Encrypted fields
 
-Designed in [Encrypted fields](#encrypted-fields). Starts after v1.0, in TypeScript or Rust,
-whichever owns the protocol at the time; the client side is TypeScript.
+Designed in [Encrypted fields](#encrypted-fields). Starts after v1.0, in Rust; the client side is
+TypeScript.
 
 | **Version** | **Task** | **Done when** | **State** |
 | --- | --- | --- | --- |
-| v1.4.0 | Encryption keys | Every account has an X25519 encryption key pair, its private half wrapped under the export key; password change rewraps it. Protocol fixtures cover the wrap and the seal. | Later |
-| v1.4.1 | Owner-only encrypted fields | `x-encrypted: true` properties are encrypted by the client under a per-row key sealed to the owner; the server stores and returns only the envelope, refuses filters and sorts on it, and the meta-schema refuses keywords it cannot check. | Later |
-| v1.4.2 | Shared encrypted rows | Sharing a row with a user seals its row key to them; removing the share deletes their copy, and the owner's client can re-key the row. | Later |
-| v1.4.3 | Groups and recovery codes | Open: sealing to members who join a group later, and whether recovery codes are offered by default. | Open |
+| v1.3.0 | Encryption keys | Every account has an X25519 encryption key pair, its private half wrapped under the export key; password change rewraps it. Protocol fixtures cover the wrap and the seal. | Later |
+| v1.3.1 | Owner-only encrypted fields | `x-encrypted: true` properties are encrypted by the client under a per-row key sealed to the owner; the server stores and returns only the envelope, refuses filters and sorts on it, and the meta-schema refuses keywords it cannot check. | Later |
+| v1.3.2 | Shared encrypted rows | Sharing a row with a user seals its row key to them; removing the share deletes their copy, and the owner's client can re-key the row. | Later |
+| v1.3.3 | Groups and recovery codes | Open: sealing to members who join a group later, and whether recovery codes are offered by default. | Open |
 
 ## v2.0 — Post-quantum cryptography
 
 A new wire format, so a major version: `srs-noise-v2`, `srs-cert-v2` and
 `srs-req-v2`. Every change is hybrid: a classical and a post-quantum
 algorithm are combined, so the result is no weaker than today if either one
-is broken. Starts after v1.1, in the Rust protocol crate, with the TypeScript
+is broken. Starts after v1.0, in the Rust protocol crate, with the TypeScript
 client following through WebAssembly.
 
 | **Version** | **Task** | **Done when** | **State** |

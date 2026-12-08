@@ -1,12 +1,13 @@
 # Implementation plan
 <!--raw-typst <implementation> -->
 
-Status: **Specified**; Stage 1 is in progress ([Roadmap](#roadmap)).
+Status: **Specified**; Stage 1 is done and Stage 2 is in progress ([Roadmap](#roadmap)).
 
 ## Decision
 
-The tasks for each stage are in [Roadmap](#roadmap): Stage 1 is the series v0.2 to v0.6
-and ends with the `v1.0.0` release, Stage 2 is v1.1 and Stage 3 is v1.2.
+The tasks for each stage are in [Roadmap](#roadmap): Stage 1 is the series v0.2 to v0.7,
+Stage 2 is v0.8 and v0.9 and ends with the `v1.0.0` release, and Stage 3 is
+v1.1.
 
 SRS is finished and stabilised in TypeScript first. The TypeScript server then
 becomes the reference implementation, and a Rust server replaces it piece by
@@ -18,7 +19,7 @@ changes are cheap, and every Rust piece has a working implementation to be
 checked against. Replacing piece by piece means SRS works at every step, and a
 faulty piece can be switched back.
 
-## Stage 1: stable TypeScript
+## Stage 1: TypeScript reference
 
 Build everything specified in this book on the current TypeScript server and
 client: the Noise transport ([Transport](#transport)), accounts and identity keys
@@ -144,6 +145,9 @@ interface, so each can be swapped without touching the others.
 1. **HTTP and accounts** (`srs-server`): the Rust binary takes over the socket,
   routing, OPAQUE handling and the remaining handlers. Bun is no longer needed.
   The result is one static binary.
+
+The stage ends when that binary has served techstudy.app in production for
+thirty consecutive days on one version, which becomes `v1.0.0` (D068).
 
 ## Stage 3: pluggable databases
 

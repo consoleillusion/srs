@@ -3,7 +3,7 @@
 
 Status: **Implemented** for SQLite files and files written by the Turso
 engine (`spec/import.test.ts`). PostgreSQL and MySQL sources follow pluggable
-databases (v1.2.5). The questions under *Open* are not settled.
+databases (v1.1.4). The questions under *Open* are not settled.
 
 ## Decision
 

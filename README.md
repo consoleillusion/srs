@@ -115,6 +115,7 @@ Built in TypeScript: schema generation, relations, views, migrations, the
 JSON:API, the Noise transport with OPAQUE accounts and signed requests, the
 account lifecycle, key rotation, access control, operations (limits, health,
 logging, metrics, backups), the browser console and a protocol conformance
-suite. Next: importing existing databases, the remaining conformance suites
-and a wire-format freeze, then a piece-by-piece move to a single Rust binary
-with pluggable databases. The [design book](design/README.md) has the roadmap.
+suite, importing existing databases, a frozen wire format, and the test
+suites on Turso Cloud. Next: a piece-by-piece move to a single Rust binary.
+`v1.0.0` is that Rust binary once it has run techstudy.app in production for
+thirty days; pluggable databases follow. The [design book](design/README.md) has the roadmap.

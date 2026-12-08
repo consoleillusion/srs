@@ -39,7 +39,7 @@ Everything with state **Next**, **Later** or **Open** in [Roadmap](#roadmap).
 - A parent's owner cannot moderate inherited child rows.
 - Only SQLite and Turso database files can be imported, and only those
   databases can be served, embedded or on Turso Cloud; PostgreSQL and MySQL
-  follow in v1.2.
+  follow in v1.1.
 - Markdown tables take their column widths from the table shape; the old
   per-table Typst `columns:` settings are not carried over.
 - The branding chapter describes the two logo specimens rather than printing

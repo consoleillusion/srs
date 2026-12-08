@@ -33,7 +33,7 @@ vectors before anything is built on it.
 
 ## Planned Rust stack
 
-Used from series v1.1 ([Implementation plan](#implementation)).
+Used from series v0.8 ([Implementation plan](#implementation)).
 
 | **Crate** | **Use** |
 | --- | --- |
@@ -45,8 +45,8 @@ Used from series v1.1 ([Implementation plan](#implementation)).
 | `chacha20poly1305`, `hkdf`, `hmac`, `sha2` | RustCrypto primitives. |
 | `zeroize` | Wipes secrets from memory after use. |
 | `axum` on `hyper` | HTTP, when Rust takes over the socket. |
-| `sqlx` or `sea-query` | Database access and SQL building for several dialects (v1.2). To be chosen in v1.2.0. |
-| Turso's Rust crate | SQLite-compatible storage, matching the TypeScript side. To be confirmed in v1.1.5. |
+| `sqlx` or `sea-query` | Database access and SQL building for several dialects (v1.1). To be chosen in v1.1.0. |
+| Turso's Rust crate | SQLite-compatible storage, matching the TypeScript side. To be confirmed in v0.8.5. |
 
 ## Library policy
 
