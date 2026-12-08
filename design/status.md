@@ -55,8 +55,10 @@ Status: **Implemented** — kept current with every change.
   system schemas built in. It serves the Noise and bearer transports,
   accounts and their lifecycle, and the JSON:API, with metrics and scheduled
   backups, and has the `init`, `serve`, `migrate`, `backup`, `restore`,
-  `rotate-keys`, `verify-signatures` and `import` commands; `import` writes
-  the same schema files and report as the TypeScript one. It passes the HTTP suite
+  `rotate-keys`, `verify-signatures`, `import` and `health` commands;
+  `import` writes the same schema files and report as the TypeScript one.
+  `Containerfile.rust` builds an image of the binary alone, which CI starts
+  and checks. It passes the HTTP suite
   with no Bun process, on the embedded database and on a remote one through
   the stand-in; `spec/rust-server.test.ts` runs its other features. `bun run
   build:server` builds it as a static Linux binary, which CI tests and each

@@ -28,8 +28,9 @@ src/
   serverless.ts    the request handler for serverless platforms
   index.ts         public library exports
 scripts/           `bun run try`, test-remote.ts, check-package.ts, check-book.ts,
-                   build-native.ts, build-wasm.ts, and conformance-case.ts for
-                   writing new cases
+                   build-native.ts, build-wasm.ts, build-server.ts,
+                   container-dirs/ for Containerfile.rust, and
+                   conformance-case.ts for writing new cases
 spec/              end-to-end tests through the app, and the browser test
   conformance/     the TypeScript runner for conformance/
   fixtures/        schemas and databases the tests use
@@ -53,6 +54,7 @@ crates/            Rust crates (v0.8)
 Cargo.toml         the Rust workspace
 .github/workflows/ CI
 Containerfile      container image (Podman or Docker)
+Containerfile.rust container image of the Rust binary alone
 CHANGELOG.md       every released version
 compile.sh         builds the design book for the release workflow
 .env.example       every setting, with defaults

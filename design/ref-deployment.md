@@ -32,13 +32,23 @@ The Rust server (`crates/srs-server`) is the same server as one program,
 x86-64 as `srs-<version>-linux-x86_64`, a static binary; `bun run
 build:server` builds it from the repository. It reads the same settings and
 `.env` file, and has the `init`, `serve`, `migrate`, `backup`, `restore`,
-`rotate-keys`, `verify-signatures` and `import` commands:
+`rotate-keys`, `verify-signatures`, `import` and `health` commands:
 
 ```bash
 mkdir schemas                  # one JSON Schema file per table, e.g. schemas/note.yaml
 ./srs init schemas             # prints OPAQUE_SERVER_SETUP and SRS_SERVER_KEYS
 # put the two printed lines in .env, then:
 ./srs serve
+```
+
+`Containerfile.rust` builds an image holding only that binary, run the same
+way as the Bun image below (`srs health` is its health check):
+
+```bash
+bun run build:server
+podman build -t srs-rust -f Containerfile.rust .
+podman run -p 5734:5734 --userns=keep-id \
+  -v "$PWD":/project:ro,z -v srs-data:/data -v srs-backups:/backups srs-rust
 ```
 
 Its `init` writes the same `.srs` folder as `bunx srs init`, so a project can

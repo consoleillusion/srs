@@ -209,17 +209,29 @@ pub fn init(schemas: &[String], dir: Option<&str>) -> Result<()> {
 
 fn read_config(dir: &Path) -> Result<ProjectConfig> {
     let path = dir.join("config.json");
+    let cwd = std::env::current_dir().unwrap_or_default();
     let text = match fs::read_to_string(&path) {
         Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound && env("SRS_IN_CONTAINER").as_deref() == Some("1") => {
+            let mounted = fs::read_dir(&cwd).map(|mut x| x.next().is_some()).unwrap_or(false);
+            return Err(if mounted {
+                format!("The folder mounted at {} has no {}. Run init in that folder on the host first.", cwd.display(), relative(&path))
+            } else {
+                format!(
+                    "Nothing is mounted at {}. From the folder where you ran init, run:\n\n  podman run -p 5734:5734 --userns=keep-id -v \"$PWD\":/project:ro,z -v srs-data:/data srs\n",
+                    cwd.display()
+                )
+            });
+        }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return Err(format!("No {}. Run `{} init <schema…>` first, in {}.", path.display(), invocation(), cwd.display()))
+        }
+        Err(e) => {
             return Err(format!(
-                "No {}. Run `{} init <schema…>` first, in {}.",
-                path.display(),
-                invocation(),
-                std::env::current_dir().unwrap_or_default().display()
+                "Cannot read {}: {e}. If the project is mounted into a container, check that the container user can read it (with Podman: add :z to the mount on SELinux systems, and run rootless with --userns=keep-id).",
+                path.display()
             ))
         }
-        Err(e) => return Err(format!("Cannot read {}: {e}", path.display())),
     };
     serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
 }
@@ -574,6 +586,35 @@ pub async fn import_data(file: &str, owner: &str, dir: Option<&str>) -> Result<(
     .await;
     db.close().await;
     result
+}
+
+/// `health`: whether the server on this machine answers `/readyz`.
+pub fn health() -> Result<()> {
+    use std::io::{Read, Write};
+    use std::time::Duration;
+    let port: u16 = env("PORT").and_then(|p| p.parse().ok()).unwrap_or(5734);
+    let address = std::net::SocketAddr::from(([127, 0, 0, 1], port));
+    let mut stream = std::net::TcpStream::connect_timeout(&address, Duration::from_secs(5))
+        .map_err(|e| format!("not ready: {e}"))?;
+    stream
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .map_err(|e| e.to_string())?;
+    stream
+        .write_all(
+            format!("GET /readyz HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n")
+                .as_bytes(),
+        )
+        .map_err(|e| format!("not ready: {e}"))?;
+    let mut answer = String::new();
+    let _ = stream.read_to_string(&mut answer);
+    if answer.starts_with("HTTP/1.1 200") {
+        Ok(())
+    } else {
+        Err(format!(
+            "not ready: {}",
+            answer.lines().next().unwrap_or("no answer")
+        ))
+    }
 }
 
 /// `verify-signatures`.

@@ -163,6 +163,18 @@ jobs:
       - run: bun test spec/rust-server.test.ts
         env:
           SRS_RUST_SERVER: ${{ github.workspace }}/native/srs.linux-x64
+      # The image built from the binary starts and reports healthy.
+      - run: |
+          docker build -t srs-rust -f Containerfile.rust .
+          mkdir -p /tmp/project/schemas && cp templates/owned-notes/*.yaml /tmp/project/schemas/
+          cd /tmp/project && "$GITHUB_WORKSPACE/native/srs.linux-x64" init schemas > init.txt
+          grep -o 'OPAQUE_SERVER_SETUP=\S*' init.txt > .env && grep -o 'SRS_SERVER_KEYS=\S*' init.txt >> .env
+          chmod -R a+rX /tmp/project
+          docker run -d --name srs -v /tmp/project:/project:ro srs-rust
+          for i in $(seq 1 30); do docker exec srs /srs health && break; sleep 1; done
+          docker exec srs /srs health
+          docker stop srs
+          test "$(docker inspect srs --format '{{.State.ExitCode}}')" = 0
       - uses: actions/upload-artifact@v4
         with:
           name: srs-linux-x86_64

@@ -57,6 +57,10 @@ const USAGE: &str = "srs: JSON Schema in, JSON:API server out
       Copy the rows into the database built from those schemas (after init and
       registering the owner). The server must be stopped.
 
+  srs health
+      Exit 0 when the server on PORT (default 5734) answers /readyz, as a
+      container health check.
+
   srs verify-signatures
       Check every retained request signature against its certificate and the
       user's identity key, from the database alone. Needs the server stopped.
@@ -207,6 +211,7 @@ fn run(command: &str, rest: &[String]) -> Result<(), String> {
                 ))
             }
         }
+        "health" => commands::health(),
         "verify-signatures" => runtime()?.block_on(commands::verify_signatures()),
         other => Err(format!("Unknown command \"{other}\".\n\n{USAGE}")),
     }
