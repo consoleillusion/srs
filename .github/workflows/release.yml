@@ -1,4 +1,4 @@
-name: Build and Release PDF
+name: Build and Release
 
 on:
   push:
@@ -48,9 +48,34 @@ jobs:
           path: srs.pdf
           if-no-files-found: error
 
+  # The server as one static Linux binary (roadmap v0.8.6).
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Build the static binary
+        run: bun run build:server
+
+      - name: Upload the binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: srs-linux-x86_64
+          path: native/srs.linux-x64
+          if-no-files-found: error
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, server]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -61,6 +86,12 @@ jobs:
           name: design-pdf
           path: dist
 
+      - name: Download the server binary
+        uses: actions/download-artifact@v4
+        with:
+          name: srs-linux-x86_64
+          path: dist
+
       - name: Create or update release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -69,6 +100,9 @@ jobs:
         run: |
           asset="srs-${TAG}.pdf"
           cp dist/srs.pdf "$asset"
+          binary="srs-${TAG}-linux-x86_64"
+          cp dist/srs.linux-x64 "$binary"
+          chmod +x "$binary"
 
           gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1 || \
             gh release create "$TAG" \
@@ -76,6 +110,6 @@ jobs:
               --title "$TAG" \
               --notes "Release $TAG"
 
-          gh release upload "$TAG" "$asset" \
+          gh release upload "$TAG" "$asset" "$binary" \
             --repo "$REPO" \
             --clobber

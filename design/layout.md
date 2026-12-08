@@ -49,6 +49,7 @@ crates/            Rust crates (v0.8)
   srs-schema/      the schema engine; tests/conformance.rs runs conformance/schema/
   srs-query/       queries and access; tests/conformance.rs runs conformance/query/ and access/
   srs-store/       the embedded and remote databases
+  srs-server/      the srs program: init, serve, transport, accounts, JSON:API
 Cargo.toml         the Rust workspace
 .github/workflows/ CI
 Containerfile      container image (Podman or Docker)

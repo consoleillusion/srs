@@ -1,0 +1,30 @@
+[package]
+name = "srs-server"
+version = "0.1.0"
+description = "The SRS server as one Rust binary: init, serve, the Noise transport, accounts and the JSON:API"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[[bin]]
+name = "srs"
+path = "src/main.rs"
+
+[dependencies]
+argon2 = "0.5"
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+base64 = "0.22"
+getrandom = "0.2"
+indexmap = "2"
+regex = "1"
+opaque-ke = { version = "4.0.0", features = ["argon2"] }
+rand = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+srs-protocol = { path = "../srs-protocol" }
+srs-query = { path = "../srs-query" }
+srs-schema = { path = "../srs-schema" }
+srs-store = { path = "../srs-store" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "sync", "time", "fs"] }

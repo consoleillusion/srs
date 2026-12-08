@@ -6,6 +6,17 @@ done-when condition. Versions follow semantic versioning; from v1.0.0 a
 breaking change to the HTTP API, the protocol or the schema keywords needs a
 new major version.
 
+## v0.8.6: srs-server
+
+The server in Rust (`crates/srs-server`): one program, `srs`, with `init` and
+`serve`. It serves the Noise transport, accounts and their lifecycle, and the
+JSON:API on the embedded database or a remote Turso one, with the system
+schemas built in, and passes the HTTP suite with no Bun process.
+`bun run build:server` builds it; on Linux on x86-64 it is a static binary,
+which CI tests and each release carries as `srs-<version>-linux-x86_64`. Its
+`init` writes the same files as the TypeScript one. The bearer transport,
+metrics, scheduled backups and the other commands stay TypeScript for now.
+
 ## v0.8.5: srs-store
 
 Storage in Rust (`crates/srs-store`): the embedded database on the `turso`

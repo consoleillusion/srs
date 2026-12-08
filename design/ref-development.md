@@ -190,6 +190,18 @@ through the Rust remote client.
 `spec/native-schema.test.ts` and `spec/native-query.test.ts` compare the two
 implementations.
 
+`bun run build:server` builds the Rust server (`crates/srs-server`) and copies
+the `srs` program into `native/` as `srs.<platform>-<arch>`. On Linux on
+x86-64 it is a static binary, which needs the musl target
+(`rustup target add x86_64-unknown-linux-musl`). The HTTP cases run against
+it when `SRS_CONFORMANCE_SERVER` names it:
+
+```bash
+bun run build:server
+SRS_CONFORMANCE_SERVER="$PWD/native/srs.linux-x64" bun test spec/conformance.test.ts -t 'conformance: http'
+SRS_CONFORMANCE_SERVER="$PWD/native/srs.linux-x64" bun run test:remote --stub
+```
+
 `bun run build:wasm` builds the protocol as WebAssembly into `wasm/`, and
 `spec/protocol-wasm.test.ts` runs every protocol case through it
 (`SRS_WASM_REQUIRED=1` makes a missing build fail).

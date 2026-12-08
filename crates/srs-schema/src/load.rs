@@ -389,3 +389,44 @@ pub fn load_values(values: Vec<(String, String, Value)>) -> Result<Vec<LoadedSch
         })
         .collect()
 }
+
+/// Load the system schemas from text built into a program, and every schema
+/// in `targets` with import paths relative to `cwd`; as [`load_schemas`]
+/// with the system folder at `src/schema/system/` of the package.
+pub fn load_schemas_embedded(
+    system: &[(&str, &str)],
+    targets: &[PathBuf],
+    cwd: &Path,
+) -> Result<Vec<LoadedSchema>> {
+    let mut loaded = Vec::new();
+    for (import_path, text) in system {
+        let documents = YamlLoader::load_from_str(text)
+            .map_err(|e| format!("{import_path}: document 1: {e}"))?;
+        for (index, document) in documents.iter().enumerate() {
+            let mut value = yaml_to_json(document);
+            normalize_numbers(&mut value);
+            let schema = check_one(value, Path::new(import_path), false, index)?;
+            loaded.push(LoadedSchema {
+                schema,
+                source: (*import_path).to_owned(),
+                import_path: (*import_path).to_owned(),
+            });
+        }
+    }
+    let options = LoadOptions {
+        targets: targets.to_vec(),
+        system_root: PathBuf::new(),
+        package_root: PathBuf::from("/\0no-package"),
+        cwd: cwd.to_path_buf(),
+    };
+    let mut seen = HashSet::new();
+    for target in targets {
+        for file in list_sources(target)? {
+            if seen.insert(file.clone()) {
+                loaded.extend(load_from_file(&file, &options)?);
+            }
+        }
+    }
+    sort_loaded(&mut loaded);
+    Ok(loaded)
+}

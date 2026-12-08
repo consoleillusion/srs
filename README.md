@@ -116,6 +116,9 @@ JSON:API, the Noise transport with OPAQUE accounts and signed requests, the
 account lifecycle, key rotation, access control, operations (limits, health,
 logging, metrics, backups), the browser console and a protocol conformance
 suite, importing existing databases, a frozen wire format, and the test
-suites on Turso Cloud. Next: a piece-by-piece move to a single Rust binary.
-`v1.0.0` is that Rust binary once it has run techstudy.app in production for
-thirty days; pluggable databases follow. The [design book](design/README.md) has the roadmap.
+suites on Turso Cloud. In Rust: the protocol, the schema engine, queries,
+access decisions, storage, and the server itself as one static binary
+(`bun run build:server`) that passes the HTTP suite with no Bun process.
+Next: serving techstudy.app with that binary. `v1.0.0` is the Rust binary
+once it has run techstudy.app in production for thirty days; pluggable
+databases follow. The [design book](design/README.md) has the roadmap.
