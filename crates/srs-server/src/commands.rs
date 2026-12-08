@@ -486,6 +486,96 @@ pub fn rotate_keys(days: f64) -> Result<()> {
     Ok(())
 }
 
+/// `import <file>`: one schema per table, and the report.
+pub async fn import_schemas(file: &str, out: &str, force: bool) -> Result<()> {
+    let source = absolute(file);
+    let plan = crate::import::plan_import(&source.display().to_string()).await?;
+    let out = absolute(out);
+    fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
+    for table in &plan.tables {
+        let path = out.join(format!("{}.yaml", table.target));
+        if !force && path.exists() {
+            return Err(format!(
+                "{} exists. Use --force to replace it, or another --out folder.",
+                path.display()
+            ));
+        }
+    }
+    for table in &plan.tables {
+        let path = out.join(format!("{}.yaml", table.target));
+        fs::write(
+            &path,
+            crate::yaml::stringify(&Value::Object(table.schema.clone())),
+        )
+        .map_err(|e| format!("{}: {e}", path.display()))?;
+    }
+    let names: Vec<&str> = plan.tables.iter().map(|x| x.target.as_str()).collect();
+    let notes = if plan.notes.is_empty() {
+        "Everything was carried over.\n".to_owned()
+    } else {
+        plan.notes
+            .iter()
+            .map(|x| format!("- {x}"))
+            .collect::<Vec<_>>()
+            .join("\n")
+            + "\n"
+    };
+    let report = format!(
+        "# Import report\n\nSource: {}\n\n{} tables: {}\n\n{notes}",
+        source.display(),
+        plan.tables.len(),
+        names.join(", ")
+    );
+    fs::write(absolute("import-report.md"), &report).map_err(|e| e.to_string())?;
+    println!("{report}");
+    println!(
+        "Wrote {} schemas to {}, and this report to import-report.md.\nReview the schemas (add x-access rules), then:\n\n  {inv} init {}\n  {inv} serve            # register the user who will own the rows, then stop it\n  {inv} import {file} --data --owner <username>",
+        plan.tables.len(),
+        out.display(),
+        relative(&out),
+        inv = invocation()
+    );
+    Ok(())
+}
+
+/// `import <file> --data --owner <username>`: copy the rows in.
+pub async fn import_data(file: &str, owner: &str, dir: Option<&str>) -> Result<()> {
+    let dir = absolute(dir.unwrap_or(DEFAULT_DIR));
+    let config = check_schemas(&dir)?;
+    let loaded = load(&config.schemas)?;
+    let remote = remote_settings()?;
+    let db = match &remote {
+        Some(settings) => Db::remote(settings.clone()),
+        None => Db::embedded(&db_path().display().to_string())
+            .await
+            .map_err(|e| e.message)?,
+    };
+    let result = async {
+        apply_migrations(&db, &dir.join("migrations")).await?;
+        let user = db
+            .get("SELECT `id` FROM `user` WHERE lower(`username`) = lower(?)", vec![srs_store::Value::Text(owner.into())])
+            .await
+            .map_err(|e| e.message)?
+            .ok_or_else(|| format!("No user \"{owner}\". Start the server, register that user, stop the server, and run this again."))?;
+        let owner_id = crate::db::blob(&user, "id").map(|b| crate::util::uuid_text(&b)).ok_or("Expected a UUID")?;
+        let source = absolute(file).display().to_string();
+        let plan = crate::import::plan_import(&source).await?;
+        let built = srs_schema::build::build_schema(&loaded)?;
+        let counts = crate::import::copy_rows(&source, &plan, &db, &built.ordered_tables, &owner_id).await?;
+        for (table, count) in &counts {
+            println!("{table}: {count} rows");
+        }
+        println!(
+            "\nImported into {}, owned by {owner}.",
+            remote.as_ref().map_or_else(|| db_path().display().to_string(), |r| r.url.clone())
+        );
+        Ok(())
+    }
+    .await;
+    db.close().await;
+    result
+}
+
 /// `verify-signatures`.
 pub async fn verify_signatures() -> Result<()> {
     let db = Db::embedded(&db_path().display().to_string())

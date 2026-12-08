@@ -11,6 +11,7 @@ mod commands;
 mod db;
 mod error;
 mod http;
+mod import;
 mod keys;
 mod limits;
 mod metrics;
@@ -21,6 +22,7 @@ mod types_file;
 mod util;
 mod validate;
 mod verify;
+mod yaml;
 
 const USAGE: &str = "srs: JSON Schema in, JSON:API server out
 
@@ -46,6 +48,14 @@ const USAGE: &str = "srs: JSON Schema in, JSON:API server out
   srs rotate-keys [--days 30]
       Create a new server key bundle and a transition statement signed by the
       current one (SRS_SERVER_KEYS). Pinned clients follow it for --days days.
+
+  srs import <file.db> [--out schemas] [--force]
+      Read an existing SQLite database and write one schema per table, keeping
+      its keys and foreign keys, and import-report.md. The file is only read.
+
+  srs import <file.db> --data --owner <username> [--dir .srs]
+      Copy the rows into the database built from those schemas (after init and
+      registering the owner). The server must be stopped.
 
   srs verify-signatures
       Check every retained request signature against its certificate and the
@@ -89,6 +99,9 @@ struct Args {
     port: Option<String>,
     days: Option<String>,
     force: bool,
+    out: Option<String>,
+    owner: Option<String>,
+    data: bool,
 }
 
 fn parse(args: &[String]) -> Result<Args, String> {
@@ -98,6 +111,9 @@ fn parse(args: &[String]) -> Result<Args, String> {
         port: None,
         days: None,
         force: false,
+        out: None,
+        owner: None,
+        data: false,
     };
     let mut i = 0;
     while i < args.len() {
@@ -119,6 +135,12 @@ fn parse(args: &[String]) -> Result<Args, String> {
             out.days = Some(take("days")?);
         } else if arg == "--force" {
             out.force = true;
+        } else if arg == "--data" {
+            out.data = true;
+        } else if arg == "--out" || arg.starts_with("--out=") {
+            out.out = Some(take("out")?);
+        } else if arg == "--owner" || arg.starts_with("--owner=") {
+            out.owner = Some(take("owner")?);
         } else if arg.starts_with("--") {
             return Err(format!("Unknown option '{arg}'"));
         } else {
@@ -167,6 +189,23 @@ fn run(command: &str, rest: &[String]) -> Result<(), String> {
                 None => 30.0,
             };
             commands::rotate_keys(days)
+        }
+        "import" => {
+            let Some(file) = args.positionals.first() else {
+                return Err(
+                    "Give import an SQLite database file, e.g. `srs import shop.db`.".into(),
+                );
+            };
+            if args.data {
+                let owner = args.owner.as_deref().ok_or("import --data needs --owner <username>: the registered user who will own the rows")?;
+                runtime()?.block_on(commands::import_data(file, owner, args.dir.as_deref()))
+            } else {
+                runtime()?.block_on(commands::import_schemas(
+                    file,
+                    args.out.as_deref().unwrap_or("schemas"),
+                    args.force,
+                ))
+            }
         }
         "verify-signatures" => runtime()?.block_on(commands::verify_signatures()),
         other => Err(format!("Unknown command \"{other}\".\n\n{USAGE}")),

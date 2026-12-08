@@ -1,7 +1,7 @@
 /**
  * The Rust server program (`crates/srs-server`) as a separate process: the
  * bearer transport, metrics, scheduled backups, `backup`, `restore`,
- * `migrate`, `verify-signatures` and `rotate-keys`. The HTTP suite covers
+ * `migrate`, `verify-signatures`, `rotate-keys` and `import`. The HTTP suite covers
  * the Noise transport (`spec/conformance.test.ts` with
  * `SRS_CONFORMANCE_SERVER`). Runs when `SRS_RUST_SERVER` names the program,
  * as in CI after `bun run build:server`; skips otherwise.
@@ -12,6 +12,8 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createResourceServerClient, createSecureClient } from '../src/client/index.ts'
+import { writeShopDatabase } from './fixtures/shop-db.ts'
+import { writeTursoDatabase } from './fixtures/turso-db.ts'
 
 const program = process.env.SRS_RUST_SERVER
 const run =
@@ -137,5 +139,79 @@ describe.skipIf(!program)('Rust server program', () => {
       await stop(child)
     }
     expect(existsSync(join(dir, '.db'))).toBe(true)
+  })
+
+  const importing =
+    async (write: (file: string) => unknown) => {
+      const at = await mkdtemp(join(tmpdir(), 'srs-rust-import-'))
+      await write(join(at, 'source.db'))
+      const before = Bun.hash(await Bun.file(join(at, 'source.db')).arrayBuffer())
+      const planned = await run(['import', 'source.db', '--out', 'schemas'], at, {})
+      expect(planned.code).toBe(0)
+      const init = await run(['init', 'schemas'], at, {})
+      expect(init.code).toBe(0)
+      const pick = (name: string) => init.out.match(new RegExp(`${name}=(\\S+)`))![1]!
+      const env = { OPAQUE_SERVER_SETUP: pick('OPAQUE_SERVER_SETUP'), SRS_SERVER_KEYS: pick('SRS_SERVER_KEYS') }
+      const pin = init.out.match(/srs1:[a-z2-7]+/)![0]
+      const first = await serve(at, env)
+      try {
+        const owner = createSecureClient({ baseUrl: first.url, serverKey: pin })
+        await owner.register({ username: 'paul', password: 'a long password 3' })
+      } finally {
+        await stop(first.child)
+      }
+      const copied = await run(['import', 'source.db', '--data', '--owner', 'paul'], at, env)
+      expect(copied.code).toBe(0)
+      expect(Bun.hash(await Bun.file(join(at, 'source.db')).arrayBuffer())).toBe(before)
+      const again = await run(['import', 'source.db', '--data', '--owner', 'paul'], at, env)
+      expect(again.err).toContain('already has rows')
+      return { at, env, pin, copied }
+    }
+
+  test('imports an SQLite database: schemas, then rows owned by one user', async () => {
+    const { at, env, pin, copied } = await importing(writeShopDatabase)
+    try {
+      for (const line of ['customers: 2 rows', 'products: 2 rows', 'orders: 2 rows', 'order_items: 3 rows', 'user_imported: 1 rows'])
+        expect(copied.out).toContain(line)
+      const { child, url } = await serve(at, env)
+      try {
+        const paul = createSecureClient({ baseUrl: url, serverKey: pin })
+        await paul.login({ username: 'paul', password: 'a long password 3' })
+        const get = async (path: string) => (await paul.request(path, { method: 'GET', headers: { accept: 'application/vnd.api+json' } })).json() as never
+        const customer = await get('/customers/7') as { data: { attributes: Record<string, unknown> } }
+        expect(customer.data.attributes).toMatchObject({ name: 'Ada', email: 'ada@example.com', active: true, created_at: Date.UTC(2024, 4, 1, 10) })
+        const order = await get('/orders/100?include=customers') as { data: { relationships: { customers: { data: unknown } } }, included: { id: string }[] }
+        expect(order.data.relationships.customers.data).toEqual({ type: 'customers', id: '7' })
+        expect(order.included.map(x => x.id)).toEqual(['7'])
+        expect((await get('/order_items?filter[products.title]=Lamp') as { data: unknown[] }).data).toHaveLength(2)
+      } finally {
+        await stop(child)
+      }
+    } finally {
+      await rm(at, { recursive: true, force: true })
+    }
+  })
+
+  test('imports a Turso database: uuid keys keep their values and uuid foreign keys become relations', async () => {
+    const { at, env, pin } = await importing(writeTursoDatabase)
+    try {
+      const { child, url } = await serve(at, env)
+      try {
+        const paul = createSecureClient({ baseUrl: url, serverKey: pin })
+        await paul.login({ username: 'paul', password: 'a long password 3' })
+        const get = async (path: string) => (await paul.request(path, { method: 'GET', headers: { accept: 'application/vnd.api+json' } })).json() as never
+        const first = await get('/note/0190f2b8-4d1f-7a3e-9c2b-5e6f7a8b9c01?include=tag') as
+          { data: { attributes: Record<string, unknown>, relationships: { tag: { data: unknown } } }, included: { attributes: { name: string } }[] }
+        expect(first.data.attributes).toMatchObject({ body: 'first', source: '0190f2b8-4d1f-7a3e-9c2b-5e6f7a8b9cff', links: [{ url: 'https://example.com', n: 1.5 }] })
+        expect(first.data.relationships.tag.data).toEqual({ type: 'tag', id: '01a1963d-462a-7781-99a0-6245abad7928' })
+        expect(first.included.map(x => x.attributes.name)).toEqual(['cisco'])
+        const linux = await get('/note?filter[tag.name]=linux') as { data: { id: string }[] }
+        expect(linux.data.map(x => x.id)).toEqual(['0190f2b8-4d1f-7a3e-9c2b-5e6f7a8b9c02'])
+      } finally {
+        await stop(child)
+      }
+    } finally {
+      await rm(at, { recursive: true, force: true })
+    }
   })
 })

@@ -26,10 +26,20 @@ pub struct Embedded {
 impl Embedded {
     /// Open (or create) the database file at `path`; `:memory:` is an in-memory database.
     pub async fn open(path: &str) -> Result<Self> {
+        Self::open_with(path, false).await
+    }
+
+    /// Open an existing database file without changing it.
+    pub async fn open_read_only(path: &str) -> Result<Self> {
+        Self::open_with(path, true).await
+    }
+
+    async fn open_with(path: &str, read_only: bool) -> Result<Self> {
         let database = Builder::new_local(path)
             .experimental_custom_types(true)
             .experimental_encryption(true)
             .experimental_vacuum(true)
+            .read_only(read_only)
             .build()
             .await
             .map_err(fail("open failed"))?;

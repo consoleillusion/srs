@@ -159,7 +159,7 @@ jobs:
       - run: bun run test:remote --stub
         env:
           SRS_CONFORMANCE_SERVER: ${{ github.workspace }}/native/srs.linux-x64
-      # The bearer transport, metrics, backups and the other commands.
+      # The bearer transport, metrics, backups, imports and the other commands.
       - run: bun test spec/rust-server.test.ts
         env:
           SRS_RUST_SERVER: ${{ github.workspace }}/native/srs.linux-x64
