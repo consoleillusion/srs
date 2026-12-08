@@ -1,17 +1,20 @@
 /**
  * The Rust server program (`crates/srs-server`) as a separate process: the
  * bearer transport, metrics, scheduled backups, `backup`, `restore`,
- * `migrate`, `verify-signatures`, `rotate-keys` and `import`. The HTTP suite covers
+ * `migrate`, `verify-signatures`, `rotate-keys`, `import` and `publish`. The HTTP suite covers
  * the Noise transport (`spec/conformance.test.ts` with
  * `SRS_CONFORMANCE_SERVER`). Runs when `SRS_RUST_SERVER` names the program,
  * as in CI after `bun run build:server`; skips otherwise.
  */
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
 import { existsSync, readdirSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createResourceServerClient, createSecureClient } from '../src/client/index.ts'
+import { createResourceServerClient, createSecureClient, memoryStorage } from '../src/client/index.ts'
+import { loadSchemas } from '../src/db/load-schemas.ts'
+import { openDatabase } from '../src/db/open.ts'
+import { createServerApp } from '../src/server/start.ts'
 import { writeShopDatabase } from './fixtures/shop-db.ts'
 import { writeTursoDatabase } from './fixtures/turso-db.ts'
 
@@ -53,6 +56,9 @@ required: [title]
 `
 
 describe.skipIf(!program)('Rust server program', () => {
+  // Each case starts processes, and publish stretches passwords with Argon2.
+  setDefaultTimeout(60_000)
+
   let dir = ''
   let keys: Record<string, string> = {}
   let fingerprint = ''
@@ -210,6 +216,86 @@ describe.skipIf(!program)('Rust server program', () => {
       } finally {
         await stop(child)
       }
+    } finally {
+      await rm(at, { recursive: true, force: true })
+    }
+  })
+
+  /** A project for publish from the publish fixtures, and an empty fake Turso account. */
+  const publishing =
+    async () => {
+      const at = await mkdtemp(join(tmpdir(), 'srs-rust-publish-'))
+      await mkdir(join(at, 'schemas'))
+      for (const name of ['note.yaml', 'tag.yaml'])
+        await Bun.write(join(at, 'schemas', name), Bun.file(join(import.meta.dir, 'fixtures/publish/schemas', name)))
+      const init = await run(['init', 'schemas'], at, {})
+      expect(init.code).toBe(0)
+      const setup = init.out.match(/OPAQUE_SERVER_SETUP=(\S+)/)![1]!
+      await mkdir(join(at, 'turso'))
+      const env =
+        { OPAQUE_SERVER_SETUP: setup, SRS_OWNER_PASSWORD: 'a long owner password'
+        , SRS_TURSO_CLI: `bun ${join(import.meta.dir, 'helpers/fake-turso.ts')}`, FAKE_TURSO_STATE: join(at, 'turso') }
+      return { at, env }
+    }
+
+  /** Log in on a database file through the TypeScript server and client, as the deployed site would. */
+  const logInOn =
+    async (file: string, schemas: string, setup: string) => {
+      const saved = process.env.OPAQUE_SERVER_SETUP
+      process.env.OPAQUE_SERVER_SETUP = setup
+      const db = await openDatabase(file)
+      const app = await createServerApp({ loaded: await loadSchemas({ schemaDir: [schemas] }), db, transport: 'bearer' })
+      process.env.OPAQUE_SERVER_SETUP = saved
+      const client = createResourceServerClient({ baseUrl: 'http://site', storage: memoryStorage(), fetch: async (input, init) => await app.fetch(input instanceof Request ? new Request(input, init) : new Request(input.toString(), init)) })
+      await client.login({ username: 'paul', password: 'a long owner password' })
+      return { client, close: async () => { await (db as unknown as { close: () => Promise<void> }).close?.() } }
+    }
+
+  test('publishes documents, retrying a failed upload, and the owner logs in on the result with the TypeScript client', async () => {
+    const { at, env } = await publishing()
+    try {
+      const documents = join(import.meta.dir, 'fixtures/publish/documents')
+      const result = await run(['publish', 'site-test', '--owner', 'paul', '--data', documents], at, { ...env, FAKE_TURSO_FAIL_IMPORTS: '1', SRS_PUBLISH_WAIT_SECONDS: '0' })
+      expect(result.err).toBe('')
+      expect(result.code).toBe(0)
+      expect(result.out).toContain('2 tag, 2 note, owned by paul')
+      expect(result.out).toContain('(attempt 2)')
+      expect(result.out).toContain('SRS_DATABASE_URL=libsql://site-test-test.turso.io')
+      expect(result.out).toContain('SRS_DATABASE_TOKEN=token-for-site-test')
+      const { client, close } = await logInOn(join(at, 'turso', 'site-test.db'), join(at, 'schemas'), env.OPAQUE_SERVER_SETUP)
+      try {
+        const note = await client.get<{ data: { attributes: { body: string } }, included: { attributes: { name: string } }[] }>('/note/0190f2b8-4d1f-7a3e-9c2b-5e6f7a8b9c01?include=tag')
+        expect(note.data.attributes.body).toBe('first')
+        expect(note.included.map(x => x.attributes.name)).toEqual(['cisco'])
+      } finally {
+        await close()
+      }
+    } finally {
+      await rm(at, { recursive: true, force: true })
+    }
+  })
+
+  test('publish refuses a document the API refuses, leaves no file, and never replaces a database with tables', async () => {
+    const { at, env } = await publishing()
+    try {
+      await mkdir(join(at, 'documents'))
+      await Bun.write(join(at, 'documents', '1-bad.json'), JSON.stringify({ data: { type: 'note', attributes: { body: 'no tag' } } }))
+      const bad = await run(['publish', 'bad-test', '--owner', 'paul', '--data', 'documents', '--no-upload'], at, env)
+      expect(bad.code).toBe(1)
+      expect(bad.err).toContain('1-bad.json')
+      expect(existsSync(join(at, 'bad-test.db'))).toBe(false)
+
+      const taken = await openDatabase(join(at, 'turso', 'taken.db'))
+      await taken.exec('CREATE TABLE customer (id integer primary key)')
+      await (taken as unknown as { close: () => Promise<void> }).close?.()
+      const refused = await run(['publish', 'taken', '--owner', 'paul', '--data', join(import.meta.dir, 'fixtures/publish/documents')], at, env)
+      expect(refused.err).toContain('not empty')
+      expect(existsSync(join(at, 'taken.db'))).toBe(false)
+
+      const local = await run(['publish', 'local-test', '--owner', 'paul', '--data', join(import.meta.dir, 'fixtures/publish/documents'), '--no-upload'], at, env)
+      expect(local.code).toBe(0)
+      expect(existsSync(join(at, 'local-test.db'))).toBe(true)
+      expect(readdirSync(join(at, 'turso')).filter(x => x.endsWith('.db'))).toEqual(['taken.db'])
     } finally {
       await rm(at, { recursive: true, force: true })
     }

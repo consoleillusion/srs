@@ -72,7 +72,7 @@ fn relative(path: &Path) -> String {
     }
 }
 
-fn absolute(path: &str) -> PathBuf {
+pub fn absolute(path: &str) -> PathBuf {
     let path = PathBuf::from(path);
     let joined = if path.is_absolute() {
         path
@@ -327,8 +327,16 @@ fn remote_settings() -> Result<Option<RemoteSettings>> {
 }
 
 /// Build the server's state, as `createServerApp`.
-pub async fn create_app(loaded: &[LoadedSchema], db: Db, migrations: Option<&Path>) -> Result<App> {
-    let transport = env("SRS_TRANSPORT").unwrap_or_else(|| "noise".into());
+pub async fn create_app(
+    loaded: &[LoadedSchema],
+    db: Db,
+    migrations: Option<&Path>,
+    transport: Option<&str>,
+) -> Result<App> {
+    let transport = transport
+        .map(str::to_owned)
+        .or_else(|| env("SRS_TRANSPORT"))
+        .unwrap_or_else(|| "noise".into());
     if transport != "noise" && transport != "bearer" {
         return Err(format!(
             "SRS_TRANSPORT must be \"noise\" or \"bearer\", got \"{transport}\""
@@ -588,6 +596,49 @@ pub async fn import_data(file: &str, owner: &str, dir: Option<&str>) -> Result<(
     result
 }
 
+/// The `publish` command line.
+pub struct PublishArgs {
+    pub database: String,
+    pub owner: String,
+    pub password: String,
+    pub from: Option<String>,
+    pub data: Option<String>,
+    pub dir: Option<String>,
+    pub file: Option<String>,
+    pub upload: bool,
+}
+
+/// `publish`.
+pub async fn publish(args: PublishArgs) -> Result<()> {
+    let dir = absolute(args.dir.as_deref().unwrap_or(DEFAULT_DIR));
+    let config = check_schemas(&dir)?;
+    let loaded = load(&config.schemas)?;
+    let owner = args.owner.clone();
+    let options = crate::publish::Options {
+        database: args.database,
+        owner: args.owner,
+        password: args.password,
+        from: args.from,
+        data: args.data,
+        dir,
+        file: args.file,
+        upload: args.upload,
+        wait_seconds: match env("SRS_PUBLISH_WAIT_SECONDS") {
+            Some(s) => s.parse().map_err(|_| {
+                format!("SRS_PUBLISH_WAIT_SECONDS must be a whole number of seconds, got \"{s}\"")
+            })?,
+            None => 60,
+        },
+    };
+    let (_, _, uploaded) = crate::publish::publish(options, &loaded).await?;
+    if let Some((url, token)) = uploaded {
+        println!(
+            "\nUploaded. Set these where the site is deployed (for example Vercel, Settings, Environment Variables), then redeploy:\n\n  SRS_DATABASE_URL={url}\n  SRS_DATABASE_TOKEN={token}\n\nOPAQUE_SERVER_SETUP must stay the value this was built with. Log in as {owner}."
+        );
+    }
+    Ok(())
+}
+
 /// `health`: whether the server on this machine answers `/readyz`.
 pub fn health() -> Result<()> {
     use std::io::{Read, Write};
@@ -677,7 +728,7 @@ pub async fn serve(dir: Option<&str>, port: Option<u16>) -> Result<()> {
         ),
         None => None,
     };
-    let mut app = create_app(&loaded, db, Some(&migrations)).await?;
+    let mut app = create_app(&loaded, db, Some(&migrations), None).await?;
     let metrics = metrics_port.map(|_| Arc::new(crate::metrics::Metrics::default()));
     app.metrics = metrics.clone();
     let app = Arc::new(app);

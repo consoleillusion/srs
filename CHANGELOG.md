@@ -12,13 +12,13 @@ The server in Rust (`crates/srs-server`): one program, `srs`, with the system
 schemas built in. It serves the Noise and bearer transports, accounts and
 their lifecycle, and the JSON:API on the embedded database or a remote Turso
 one, with metrics and scheduled backups, and has the `init`, `serve`,
-`migrate`, `backup`, `restore`, `rotate-keys`, `verify-signatures`, `import`
-and `health` commands, and `Containerfile.rust` builds an image of the binary
+`migrate`, `backup`, `restore`, `rotate-keys`, `verify-signatures`, `import`,
+`publish` and `health` commands, and `Containerfile.rust` builds an image of the binary
 alone. It passes the HTTP suite with no Bun process.
 `bun run build:server` builds it; on Linux on x86-64 it is a static binary,
 which CI tests and each release carries as `srs-<version>-linux-x86_64`. Its
-`init` and `import` write the same files as the TypeScript ones. `publish`,
-`console` and the serverless handler stay TypeScript.
+`init` and `import` write the same files as the TypeScript ones. `console`
+and the serverless handler stay TypeScript.
 
 ## v0.8.5: srs-store
 

@@ -55,8 +55,10 @@ Status: **Implemented** — kept current with every change.
   system schemas built in. It serves the Noise and bearer transports,
   accounts and their lifecycle, and the JSON:API, with metrics and scheduled
   backups, and has the `init`, `serve`, `migrate`, `backup`, `restore`,
-  `rotate-keys`, `verify-signatures`, `import` and `health` commands;
-  `import` writes the same schema files and report as the TypeScript one.
+  `rotate-keys`, `verify-signatures`, `import`, `publish` and `health`
+  commands; `import` writes the same schema files and report as the
+  TypeScript one, and an owner `publish` registers logs in with the
+  TypeScript client.
   `Containerfile.rust` builds an image of the binary alone, which CI starts
   and checks. It passes the HTTP suite
   with no Bun process, on the embedded database and on a remote one through
@@ -91,8 +93,8 @@ Everything with state **Next**, **Later** or **Open** in [Roadmap](#roadmap).
 - With the Rust schema engine, a YAML syntax error is worded by the Rust YAML
   parser, and a file with several meta-schema problems may list them in a
   different order; both still name the file, document, line and keyword.
-- The Rust program has no `publish` or `console` command and no serverless
-  handler; those are TypeScript.
+- The Rust program has no `console` command and no serverless handler; those
+  are TypeScript.
 - The static binary is built for Linux on x86-64. On macOS and Windows
   `bun run build:server` builds an ordinary program for that system.
 - In the `schemas.json` the Rust `init` writes, the system schemas' `source`

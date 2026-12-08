@@ -16,6 +16,7 @@ mod keys;
 mod limits;
 mod metrics;
 mod opaque;
+mod publish;
 mod server;
 mod system;
 mod types_file;
@@ -60,6 +61,16 @@ const USAGE: &str = "srs: JSON Schema in, JSON:API server out
   srs health
       Exit 0 when the server on PORT (default 5734) answers /readyz, as a
       container health check.
+
+  srs publish <database> --owner <username> (--from <file.db> | --data <folder>) [--dir .srs] [--file <database>.db] [--no-upload]
+      Build the site's database in a local file and upload it to Turso Cloud
+      as a new database, then print its URL and a new token. The owner is
+      registered with OPAQUE_SERVER_SETUP, which must be the deployed site's;
+      the password comes from SRS_OWNER_PASSWORD. --from copies an SQLite or
+      Turso file as import --data does; --data posts every JSON:API document
+      in the folder, in file-name order, as the owner. A Turso database that
+      is not empty is never replaced. --no-upload builds and checks the file
+      only. Needs the Turso CLI, logged in.
 
   srs verify-signatures
       Check every retained request signature against its certificate and the
@@ -106,9 +117,13 @@ struct Args {
     out: Option<String>,
     owner: Option<String>,
     data: bool,
+    data_folder: Option<String>,
+    from: Option<String>,
+    file: Option<String>,
+    no_upload: bool,
 }
 
-fn parse(args: &[String]) -> Result<Args, String> {
+fn parse(args: &[String], command: &str) -> Result<Args, String> {
     let mut out = Args {
         positionals: vec![],
         dir: None,
@@ -118,6 +133,10 @@ fn parse(args: &[String]) -> Result<Args, String> {
         out: None,
         owner: None,
         data: false,
+        data_folder: None,
+        from: None,
+        file: None,
+        no_upload: false,
     };
     let mut i = 0;
     while i < args.len() {
@@ -139,8 +158,16 @@ fn parse(args: &[String]) -> Result<Args, String> {
             out.days = Some(take("days")?);
         } else if arg == "--force" {
             out.force = true;
+        } else if command == "publish" && (arg == "--data" || arg.starts_with("--data=")) {
+            out.data_folder = Some(take("data")?);
         } else if arg == "--data" {
             out.data = true;
+        } else if arg == "--from" || arg.starts_with("--from=") {
+            out.from = Some(take("from")?);
+        } else if arg == "--file" || arg.starts_with("--file=") {
+            out.file = Some(take("file")?);
+        } else if arg == "--no-upload" {
+            out.no_upload = true;
         } else if arg == "--out" || arg.starts_with("--out=") {
             out.out = Some(take("out")?);
         } else if arg == "--owner" || arg.starts_with("--owner=") {
@@ -163,7 +190,7 @@ fn runtime() -> Result<tokio::runtime::Runtime, String> {
 }
 
 fn run(command: &str, rest: &[String]) -> Result<(), String> {
-    let args = parse(rest)?;
+    let args = parse(rest, command)?;
     match command {
         "init" => commands::init(&args.positionals, args.dir.as_deref()),
         "serve" => {
@@ -212,6 +239,29 @@ fn run(command: &str, rest: &[String]) -> Result<(), String> {
             }
         }
         "health" => commands::health(),
+        "publish" => {
+            let Some(database) = args.positionals.first() else {
+                return Err("Give publish the Turso database name, e.g. `srs publish techstudy --owner paul --data documents`".into());
+            };
+            let owner = args
+                .owner
+                .clone()
+                .ok_or("publish needs --owner <username>")?;
+            let password = std::env::var("SRS_OWNER_PASSWORD")
+                .ok()
+                .filter(|x| !x.is_empty())
+                .ok_or("Set SRS_OWNER_PASSWORD to the password the owner will log in with.")?;
+            runtime()?.block_on(commands::publish(commands::PublishArgs {
+                database: database.clone(),
+                owner,
+                password,
+                from: args.from.clone(),
+                data: args.data_folder.clone(),
+                dir: args.dir.clone(),
+                file: args.file.clone(),
+                upload: !args.no_upload,
+            }))
+        }
         "verify-signatures" => runtime()?.block_on(commands::verify_signatures()),
         other => Err(format!("Unknown command \"{other}\".\n\n{USAGE}")),
     }
