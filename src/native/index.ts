@@ -15,6 +15,19 @@ import { fileURLToPath } from 'node:url'
 /** A buffer as the native module returns it. */
 type Bytes = Uint8Array
 
+/** The Rust registry: queries and access for one built schema, with JSON text both ways. */
+export type NativeRegistry =
+  { parseListQuery: (resourceType: string, params: string) => string
+  , listStatements: (resourceType: string, query: string, scopes: string, hopScopes: string) => string
+  , readRowStatement: (resourceType: string, selection: string, id: string, scope: string) => string
+  , readRowsStatements: (resourceType: string, selection: string, ids: string, scope: string) => string
+  , readScope: (viewer: string, resourceType: string, alias: string) => string
+  , writeScope: (viewer: string, resourceType: string) => string
+  , deleteScope: (viewer: string, resourceType: string) => string
+  , granted: (viewer: string, resourceType: string, operation: string) => boolean
+  , quickRead: (viewer: string, resourceType: string, row: string) => number
+  }
+
 /** What the native module exports; see `crates/srs-native/src/lib.rs`. */
 export type NativeModule =
   { version: () => string
@@ -57,6 +70,8 @@ export type NativeModule =
   , schemaLoad: (args: string) => string
   , schemaBuild: (loaded: string) => string
   , schemaMigration: (built: string, recorded: string) => string
+  , NativeRegistry: new (built: string) => NativeRegistry
+  , isoTime: (text: string) => number
   }
 
 /** The file name of the module built for a platform and architecture. */

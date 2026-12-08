@@ -211,6 +211,12 @@ defaults.
 | `SRS_IMPL_SCHEMA` |  |  |
 | `ts` |  |  |
 | `rust` loads schema files, builds tables and views and plans migrations with the Rust schema engine through the native module, which must be built with `bun run build:native`; the server does not start without it |  |  |
+| `SRS_IMPL_QUERY` |  |  |
+| `ts` |  |  |
+| `rust` parses list queries and writes the SQL that reads rows with the Rust query compiler; the SQL still runs in TypeScript. Needs the native module |  |  |
+| `SRS_IMPL_ACCESS` |  |  |
+| `ts` |  |  |
+| `rust` writes the access conditions (owner, visibility, share, role and inheritance) and the role checks in Rust. Needs the native module |  |  |
 | `SRS_IMPL_PROTOCOL` |  |  |
 | `ts` |  |  |
 | `rust` runs the protocol (Noise handshake, envelopes, replay window, account messages and signatures) in Rust through the native module, which must be built with `bun run build:native`; the server does not start without it |  |  |

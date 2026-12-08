@@ -501,3 +501,228 @@ pub fn schema_migration(built: String, recorded: String) -> napi::Result<String>
     serde_json::to_string(&serde_json::json!({ "statements": statements, "state": state }))
         .map_err(json_error)
 }
+
+/// The resources of a built schema, for the query compiler and access
+/// decisions (`crates/srs-query`). Arguments and results are JSON text.
+#[napi]
+pub struct NativeRegistry {
+    registry: srs_query::registry::Registry,
+}
+
+fn parse<T: serde::de::DeserializeOwned>(text: &str) -> napi::Result<T> {
+    serde_json::from_str(text).map_err(json_error)
+}
+
+fn text_of<T: serde::Serialize>(value: &T) -> napi::Result<String> {
+    serde_json::to_string(value).map_err(json_error)
+}
+
+#[derive(serde::Deserialize)]
+struct SelectionArgs {
+    fields: indexmap::IndexMap<String, indexmap::IndexSet<String>>,
+    include: Vec<String>,
+}
+
+#[napi]
+impl NativeRegistry {
+    /// The registry of a built schema, given as JSON text.
+    #[napi(constructor)]
+    pub fn new(built: String) -> napi::Result<Self> {
+        let built: srs_schema::types::BuiltSchema = parse(&built)?;
+        let registry =
+            srs_query::registry::build_registry(&built).map_err(napi::Error::from_reason)?;
+        Ok(Self { registry })
+    }
+
+    fn resource(&self, resource_type: &str) -> napi::Result<&srs_query::registry::ResourceMeta> {
+        self.registry.get(resource_type).ok_or_else(|| {
+            napi::Error::from_reason(format!("unknown resource \"{resource_type}\""))
+        })
+    }
+
+    /// `parseListQuery`: `{ "query": … }` or `{ "error": { detail, parameter } }`.
+    #[napi]
+    pub fn parse_list_query(&self, resource_type: String, params: String) -> napi::Result<String> {
+        let params: Vec<(String, String)> = parse(&params)?;
+        let resource = self.resource(&resource_type)?;
+        match srs_query::query::parse_list_query(&params, resource, &self.registry) {
+            Ok(query) => text_of(&serde_json::json!({ "query": query })),
+            Err(error) => text_of(&serde_json::json!({ "error": error })),
+        }
+    }
+
+    /// The statements of `listRows`: `{ "statements": { count, rows } }` or
+    /// `{ "error": { detail, parameter } }`. `hop_scopes` holds the read scope
+    /// of each filter hop, keyed `type|alias`.
+    #[napi]
+    pub fn list_statements(
+        &self,
+        resource_type: String,
+        query: String,
+        scopes: String,
+        hop_scopes: String,
+    ) -> napi::Result<String> {
+        let resource = self.resource(&resource_type)?;
+        let query: srs_query::query::ListQuery = parse(&query)?;
+        let scopes: Vec<srs_query::params::Scope> = parse(&scopes)?;
+        let hop_scopes: std::collections::HashMap<String, srs_query::params::Scope> =
+            parse(&hop_scopes)?;
+        let scope_for = |target: &srs_query::registry::ResourceMeta, alias: &str| {
+            hop_scopes
+                .get(&format!("{}|{alias}", target.resource_type))
+                .cloned()
+                .unwrap_or_else(srs_query::params::Scope::never)
+        };
+        match srs_query::read::list_statements(&self.registry, resource, &query, scopes, &scope_for)
+        {
+            Ok(statements) => text_of(&serde_json::json!({ "statements": statements })),
+            Err(srs_query::read::ReadError::BadRequest(error)) => {
+                text_of(&serde_json::json!({ "error": error }))
+            }
+            Err(srs_query::read::ReadError::Engine(message)) => {
+                Err(napi::Error::from_reason(message))
+            }
+        }
+    }
+
+    /// The statement of `readRow`; `selection` is `{ fields, include }` JSON or empty.
+    #[napi]
+    pub fn read_row_statement(
+        &self,
+        resource_type: String,
+        selection: String,
+        id: String,
+        scope: String,
+    ) -> napi::Result<String> {
+        let resource = self.resource(&resource_type)?;
+        let selection: Option<SelectionArgs> = if selection.is_empty() {
+            None
+        } else {
+            Some(parse(&selection)?)
+        };
+        let selection = selection.as_ref().map(|x| srs_query::read::Selection {
+            fields: &x.fields,
+            include: &x.include,
+        });
+        let statement = srs_query::read::read_row_statement(
+            &self.registry,
+            resource,
+            selection.as_ref(),
+            &id,
+            parse(&scope)?,
+        )
+        .map_err(napi::Error::from_reason)?;
+        text_of(&statement)
+    }
+
+    /// The statements of `readRowsByIds`.
+    #[napi]
+    pub fn read_rows_statements(
+        &self,
+        resource_type: String,
+        selection: String,
+        ids: String,
+        scope: String,
+    ) -> napi::Result<String> {
+        let resource = self.resource(&resource_type)?;
+        let selection: SelectionArgs = parse(&selection)?;
+        let ids: Vec<String> = parse(&ids)?;
+        let selection = srs_query::read::Selection {
+            fields: &selection.fields,
+            include: &selection.include,
+        };
+        let statements = srs_query::read::read_rows_statements(
+            &self.registry,
+            resource,
+            &selection,
+            &ids,
+            parse(&scope)?,
+        )
+        .map_err(napi::Error::from_reason)?;
+        text_of(&statements)
+    }
+
+    /// `readScope`.
+    #[napi]
+    pub fn read_scope(
+        &self,
+        viewer: String,
+        resource_type: String,
+        alias: String,
+    ) -> napi::Result<String> {
+        let resource = self.resource(&resource_type)?;
+        let alias = if alias.is_empty() {
+            resource.view.clone()
+        } else {
+            alias
+        };
+        text_of(&srs_query::scope::read_scope(
+            &parse(&viewer)?,
+            resource,
+            &self.registry,
+            &alias,
+            0,
+        ))
+    }
+
+    /// `writeScope`.
+    #[napi]
+    pub fn write_scope(&self, viewer: String, resource_type: String) -> napi::Result<String> {
+        text_of(&srs_query::scope::write_scope(
+            &parse(&viewer)?,
+            self.resource(&resource_type)?,
+        ))
+    }
+
+    /// `deleteScope`.
+    #[napi]
+    pub fn delete_scope(&self, viewer: String, resource_type: String) -> napi::Result<String> {
+        text_of(&srs_query::scope::delete_scope(
+            &parse(&viewer)?,
+            self.resource(&resource_type)?,
+        ))
+    }
+
+    /// `granted`.
+    #[napi]
+    pub fn granted(
+        &self,
+        viewer: String,
+        resource_type: String,
+        operation: String,
+    ) -> napi::Result<bool> {
+        Ok(srs_query::scope::granted(
+            &parse(&viewer)?,
+            self.resource(&resource_type)?,
+            &operation,
+        ))
+    }
+
+    /// `quickRead`: 1 readable, 0 not, -1 only the database can tell.
+    #[napi]
+    pub fn quick_read(
+        &self,
+        viewer: String,
+        resource_type: String,
+        row: String,
+    ) -> napi::Result<i32> {
+        let row: serde_json::Map<String, serde_json::Value> = parse(&row)?;
+        Ok(
+            match srs_query::scope::quick_read(
+                &parse(&viewer)?,
+                self.resource(&resource_type)?,
+                &row,
+            ) {
+                Some(true) => 1,
+                Some(false) => 0,
+                None => -1,
+            },
+        )
+    }
+}
+
+/// `parseIsoTime`: milliseconds since the epoch, or `NaN`.
+#[napi]
+pub fn iso_time(text: String) -> f64 {
+    srs_schema::js::date_parse(&text).map_or(f64::NAN, |x| x as f64)
+}

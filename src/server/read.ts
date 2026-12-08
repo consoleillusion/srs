@@ -4,7 +4,9 @@ import { keyParam } from './ids.ts'
 import { columnSql, fromSql, keySql, sortSql } from './rows.ts'
 import type { Row, RowDatabase } from './database.ts'
 import { badRequest } from './errors.ts'
-import type { FilterField, ListQuery } from './query.ts'
+import { parseIsoTime } from '../db/time.ts'
+import { listQueryToJson, type FilterField, type ListQuery } from './query.ts'
+import { nativeRegistry, queryEngine, statementFromJson, statementToJson, type NativeStatement } from '../native/query.ts'
 import type { ResourceMeta } from './registry.ts'
 import type { Scope } from './scope.ts'
 
@@ -49,7 +51,7 @@ const filterValue =
     }
     const { type, format } = column.schema
     if (format === 'date-time') {
-      const time = /^\d+$/.test(raw) ? Number(raw) : Date.parse(raw)
+      const time = /^\d+$/.test(raw) ? Number(raw) : parseIsoTime(raw)
       return Number.isFinite(time) ? time : fail('a date-time')
     }
     if (type === 'integer' || type === 'number') {
@@ -157,6 +159,7 @@ export const listRows =
   , scopes: Scope[]
   /** Run a filtered, sorted, paginated list and return the page with the total count. */
   , scopeFor: ScopeFor) => {
+    if (queryEngine === 'rust') return listRowsRust(db, resource, query, scopes, scopeFor)
     const where =
       whereSql(
         [ ...query.filters.map(x => filterScope(tables, x, scopeFor, resource, resource.view))
@@ -199,6 +202,12 @@ export const readRow =
   , id: string
   /** Read one row by id if it passes the scope. */
   , scope: Scope): Promise<Row | undefined> => {
+    if (queryEngine === 'rust') {
+      const statement =
+        statementFromJson(JSON.parse(nativeRegistry(resource).readRowStatement(
+          resource.type, JSON.stringify(selectionOf(query)), id, JSON.stringify(statementToJson(scope)))))
+      return db.get(statement.sql, statement.params)
+    }
     const where =
       whereSql([{ sql: `${keySql(resource, resource.view)} = ?`, params: [keyParam(resource.definition, id)] }, scope])
     return db.get(
@@ -217,6 +226,15 @@ export const readRowsByIds =
   , ids: string[]
   , scope: Scope) => {
     const rows: Row[] = []
+    if (queryEngine === 'rust') {
+      const statements =
+        (JSON.parse(nativeRegistry(resource).readRowsStatements(
+          resource.type, JSON.stringify(selectionOf(query)), JSON.stringify(ids)
+          , JSON.stringify(statementToJson(scope)))) as NativeStatement[])
+          .map(statementFromJson)
+      for (const statement of statements) rows.push(...await db.all(statement.sql, statement.params))
+      return rows
+    }
     for (let start = 0; start < ids.length; start += ID_CHUNK) {
       const chunk = ids.slice(start, start + ID_CHUNK)
       const where =
@@ -231,4 +249,43 @@ export const readRowsByIds =
           `${rowSelect(tables, resource, query)}${where.sql}`, where.params))
     }
     return rows
+  }
+
+/** The fields and includes of a query, as JSON for the Rust query compiler. */
+const selectionOf =
+  (query: Pick<ListQuery, 'fields' | 'include'>) =>
+    ( { fields: Object.fromEntries([...query.fields].map(([type, names]) => [type, [...names]]))
+      , include: query.include
+      })
+
+/** `listRows` with the Rust query compiler: Rust writes the SQL, this runs it. */
+const listRowsRust =
+  async ( db: RowDatabase
+  , resource: ResourceMeta
+  , query: ListQuery
+  , scopes: Scope[]
+  , scopeFor: ScopeFor) => {
+    const hopScopes: Record<string, unknown> = {}
+    for (const filter of query.filters)
+      filter.path.forEach((hop, step) => {
+        const alias = `f${step}`
+        hopScopes[`${hop.to.type}|${alias}`] = statementToJson(scopeFor(hop.to, alias))
+      })
+    const result =
+      JSON.parse(nativeRegistry(resource).listStatements(
+        resource.type, JSON.stringify(listQueryToJson(query)), JSON.stringify(scopes.map(statementToJson))
+        , JSON.stringify(hopScopes))) as
+        { statements?: { count: NativeStatement | null, rows: NativeStatement }
+        , error?: { detail: string, parameter: string }
+        }
+    if (result.error) throw badRequest(result.error.detail, result.error.parameter)
+    const { count, rows: select } = result.statements!
+    const total =
+      count
+        ? Number((await db.get(count.sql, statementFromJson(count).params))?.count ?? 0)
+        : undefined
+    const statement = statementFromJson(select)
+    const rows = await db.all(statement.sql, statement.params)
+    const more = rows.length > query.pageSize
+    return { rows: more ? rows.slice(0, query.pageSize) : rows, total, more }
   }

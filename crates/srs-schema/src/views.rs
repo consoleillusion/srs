@@ -324,3 +324,72 @@ pub fn build_views(ordered: &[TableDef]) -> Result<IndexMap<String, ViewDef>> {
     }
     Ok(views)
 }
+
+/// `relationJoin`: the joins from alias `s` of `table` to alias `t` of the
+/// relation's target, through alias `j` of a join table when there is one.
+#[allow(clippy::too_many_arguments)]
+pub fn relation_join(
+    table: &TableDef,
+    relation: &Object,
+    tables: &HashMap<String, TableDef>,
+    s: &str,
+    t: &str,
+    j: &str,
+    source_table: &str,
+) -> Result<String> {
+    let target_name = text(relation, "table").unwrap_or_default();
+    let target = need(
+        tables,
+        target_name,
+        format!(
+            "{}: relation targets unknown table \"{target_name}\"",
+            table.table_name
+        ),
+    )?;
+    let into = format!("JOIN {} AS {} ON ", quote(&target.table_name), quote(t));
+    if text(relation, "cardinality") == Some("one") {
+        return Ok(format!(
+            "{into}{} = {}",
+            reference(t, &relation_column(relation)),
+            reference(s, &relation_foreign_key(relation))
+        ));
+    }
+    if let Some(through) = text(relation, "through").filter(|x| !x.is_empty()) {
+        let join = need(
+            tables,
+            through,
+            format!(
+                "{}: join table \"{through}\" does not exist",
+                table.table_name
+            ),
+        )?;
+        let (Some(source), Some(target_fk)) =
+            join_foreign_keys(join, source_table, &target.table_name)
+        else {
+            return Err(format!(
+                "{}: join table \"{through}\" needs foreign keys to both tables",
+                table.table_name
+            ));
+        };
+        return Ok(format!(
+            "JOIN {} AS {} ON {} = {} {into}{} = {}",
+            quote(&join.table_name),
+            quote(j),
+            reference(j, &source.columns[0]),
+            reference(s, &source.foreign_columns[0]),
+            reference(t, &target_fk.foreign_columns[0]),
+            reference(j, &target_fk.columns[0])
+        ));
+    }
+    let Some(inverse) = inverse_of(target, source_table) else {
+        return Err(format!(
+            "{}: many relation to \"{target_name}\" needs a join table or an inverse one relation",
+            table.table_name
+        ));
+    };
+    Ok(format!(
+        "{into}{} = {}",
+        reference(t, &relation_foreign_key(inverse)),
+        reference(s, &relation_column(inverse))
+    ))
+}

@@ -15,7 +15,9 @@ napi = { version = "3", default-features = false, features = ["napi6"] }
 napi-derive = "3"
 srs-protocol = { path = "../srs-protocol" }
 srs-schema = { path = "../srs-schema" }
+srs-query = { path = "../srs-query" }
 serde = { version = "1", features = ["derive"] }
+indexmap = { version = "2", features = ["serde"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 
 [build-dependencies]

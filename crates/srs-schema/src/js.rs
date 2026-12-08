@@ -173,26 +173,56 @@ pub fn truthy(value: &Value) -> bool {
     }
 }
 
-/// `Date.parse(text)` for the ISO forms: a date, or a date and time with an
-/// optional offset. A date alone is UTC; a time without an offset is local,
-/// as in JavaScript. Anything else is `None` (JavaScript's `NaN`).
+/// `parseIsoTime` in `src/db/time.ts`: milliseconds since the epoch for an
+/// ISO 8601 date (midnight UTC) or date and time (optional seconds, fraction
+/// and `Z` or `±hh:mm`; without an offset, local time), every part in range.
 pub fn date_parse(text: &str) -> Option<i64> {
-    use chrono::{DateTime, Local, NaiveDate, NaiveDateTime, TimeZone};
-    if let Ok(date) = DateTime::parse_from_rfc3339(text) {
-        return Some(date.timestamp_millis());
+    use chrono::{Duration, Local, LocalResult, NaiveDate, Offset, TimeZone};
+    static ISO: OnceLock<Regex> = OnceLock::new();
+    let iso = ISO.get_or_init(|| {
+        Regex::new(r"^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?(Z|[+-]\d{2}:\d{2})?)?$").unwrap()
+    });
+    let found = iso.captures(text)?;
+    let number = |i: usize| {
+        found
+            .get(i)
+            .map_or(0, |m| m.as_str().parse::<u32>().unwrap_or(u32::MAX))
+    };
+    let (year, month, day) = (number(1) as i32, number(2), number(3));
+    let (hour, minute, second) = (number(4), number(5), number(6));
+    let fraction = found
+        .get(7)
+        .map_or(String::new(), |m| m.as_str().to_owned());
+    let millis: u32 = format!("{fraction:0<3}")[..3].parse().ok()?;
+    if hour > 23 || minute > 59 || second > 59 {
+        return None;
     }
-    if let Ok(date) = NaiveDate::parse_from_str(text, "%Y-%m-%d") {
-        return Some(date.and_hms_opt(0, 0, 0)?.and_utc().timestamp_millis());
-    }
-    for format in ["%Y-%m-%dT%H:%M:%S%.f", "%Y-%m-%dT%H:%M"] {
-        if let Ok(naive) = NaiveDateTime::parse_from_str(text, format) {
-            return Local
-                .from_local_datetime(&naive)
-                .single()
-                .map(|x| x.timestamp_millis());
+    let naive = NaiveDate::from_ymd_opt(year, month, day)?
+        .and_hms_milli_opt(hour, minute, second, millis)?;
+    let has_time = found.get(4).is_some();
+    match found.get(8).map(|m| m.as_str()) {
+        _ if !has_time => Some(naive.and_utc().timestamp_millis()),
+        Some("Z") => Some(naive.and_utc().timestamp_millis()),
+        Some(offset) => {
+            let sign = if offset.starts_with('-') { -1 } else { 1 };
+            let (oh, om): (i64, i64) = (offset[1..3].parse().ok()?, offset[4..6].parse().ok()?);
+            if oh > 23 || om > 59 {
+                return None;
+            }
+            Some(naive.and_utc().timestamp_millis() - sign * (oh * 60 + om) * 60_000)
         }
+        None => match Local.from_local_datetime(&naive) {
+            LocalResult::Single(x) => Some(x.timestamp_millis()),
+            LocalResult::Ambiguous(a, b) => Some(a.timestamp_millis().min(b.timestamp_millis())),
+            LocalResult::None => {
+                let before = Local
+                    .from_local_datetime(&(naive - Duration::hours(3)))
+                    .earliest()?;
+                let offset = before.offset().fix().local_minus_utc() as i64;
+                Some(naive.and_utc().timestamp_millis() - offset * 1000)
+            }
+        },
     }
-    None
 }
 
 /// Numbers as JavaScript holds them: a whole float becomes an integer, so

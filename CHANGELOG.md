@@ -6,6 +6,22 @@ done-when condition. Versions follow semantic versioning; from v1.0.0 a
 breaking change to the HTTP API, the protocol or the schema keywords needs a
 new major version.
 
+## v0.8.4: Access decisions
+
+The access conditions in Rust (`crates/srs-query`): owner, visibility, share,
+role and inheritance, for reads, updates and deletes, and the role and quick
+read checks. They pass the access suite, and with `SRS_IMPL_ACCESS=rust`
+every test passes.
+
+## v0.8.3: srs-query
+
+The query compiler in Rust (`crates/srs-query`): list query parsing and the
+SQL for lists, single rows and batches, with filters across relationships.
+It passes the query suite, and with `SRS_IMPL_QUERY=rust` every test passes.
+A `date-time` filter value, and a `date-time` column default, is now Unix time
+in milliseconds or an ISO 8601 date or date and time with every part in
+range; other text is refused with `400` instead of being guessed at.
+
 ## v0.8.2: srs-schema
 
 The schema engine in Rust (`crates/srs-schema`): loading schema files (JSON,

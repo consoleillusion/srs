@@ -1,0 +1,18 @@
+[package]
+name = "srs-query"
+version = "0.1.0"
+description = "The SRS query compiler and access decisions: JSON:API list queries and access rules to SQL"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+indexmap = { version = "2", features = ["serde"] }
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+srs-schema = { path = "../srs-schema" }
+
+[dev-dependencies]
+rusqlite = { version = "0.37", features = ["bundled", "functions"] }

@@ -1,5 +1,6 @@
 import type { Registry, RelationshipMeta, ResourceMeta } from './registry.ts'
 import { badRequest } from './errors.ts'
+import { nativeRegistry, queryEngine } from '../native/query.ts'
 
 export type SortField =
   { field: string
@@ -208,6 +209,7 @@ export const parseListQuery =
   ( params: URLSearchParams
   , resource: ResourceMeta
   , registry: Registry): ListQuery => {
+    if (queryEngine === 'rust') return parseListQueryRust(params, resource, registry)
     const includeTree = parseInclude(params, resource, registry)
     return (
     { pageNumber:
@@ -222,4 +224,51 @@ export const parseListQuery =
     , include: [...includeTree.keys()]
     , includeTree
     })
+  }
+
+/** A list query as JSON for the Rust query compiler: resources by type, sets and maps as arrays and objects. */
+export const listQueryToJson =
+  (query: ListQuery) => {
+    const tree = (level: IncludeTree): Record<string, unknown> =>
+      Object.fromEntries([...level].map(([label, next]) => [label, tree(next)]))
+    return (
+      { pageNumber: query.pageNumber
+      , pageSize: query.pageSize
+      , total: query.total
+      , sort: query.sort
+      , filters:
+          query.filters.map(x =>
+            ({ ...x, path: x.path.map(hop => ({ from: hop.from.type, label: hop.label, to: hop.to.type })) }))
+      , fields: Object.fromEntries([...query.fields].map(([type, names]) => [type, [...names]]))
+      , include: query.include
+      , includeTree: tree(query.includeTree)
+      })
+  }
+
+type ListQueryJson = ReturnType<typeof listQueryToJson>
+
+/** `parseListQuery` with the Rust query compiler. */
+const parseListQueryRust =
+  (params: URLSearchParams, resource: ResourceMeta, registry: Registry): ListQuery => {
+    const result =
+      JSON.parse(nativeRegistry(registry).parseListQuery(resource.type, JSON.stringify([...params]))) as
+        { query?: ListQueryJson, error?: { detail: string, parameter: string } }
+    if (result.error) throw badRequest(result.error.detail, result.error.parameter)
+    const query = result.query!
+    const tree = (level: Record<string, unknown>): IncludeTree =>
+      new Map(Object.entries(level).map(([label, next]) => [label, tree(next as Record<string, unknown>)]))
+    return (
+      { pageNumber: query.pageNumber
+      , pageSize: query.pageSize
+      , total: query.total
+      , sort: query.sort
+      , filters:
+          query.filters.map(x =>
+            ({ ...x
+            , path: x.path.map(hop => ({ from: registry.get(hop.from)!, label: hop.label, to: registry.get(hop.to)! }))
+            }))
+      , fields: new Map(Object.entries(query.fields).map(([type, names]) => [type, new Set(names)]))
+      , include: query.include
+      , includeTree: tree(query.includeTree)
+      })
   }

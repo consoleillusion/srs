@@ -36,6 +36,14 @@ Status: **Implemented** — kept current with every change.
   with `SRS_IMPL_SCHEMA=rust` every test passes. `spec/native-schema.test.ts`
   checks that both engines give the same loaded schemas, built schema, error
   messages and migrations for every schema set in the repository.
+- The query compiler and access decisions in Rust (`crates/srs-query`): list
+  query parsing, the SQL for lists, single rows and batches, filters across
+  relationships, and the owner, visibility, share, role and inheritance
+  conditions. They pass the query and access suites (the access cases on an
+  in-memory SQLite database), and with `SRS_IMPL_QUERY=rust` and
+  `SRS_IMPL_ACCESS=rust` every test passes. `spec/native-query.test.ts`
+  compares both engines on generated queries for every resource of every
+  schema set, every viewer kind, and dates in three time zones.
 
 ## Specified, not built
 

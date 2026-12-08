@@ -7,6 +7,7 @@ import { fromSql, keySql, ownedBy } from './rows.ts'
 import type { Row, RowDatabase } from './database.ts'
 import type { Registry, ResourceMeta } from './registry.ts'
 import { uuidToBuffer } from './uuid.ts'
+import { accessEngine, nativeRegistry, statementFromJson } from '../native/query.ts'
 
 /**
  * userId set: signed in. anonymous: no session on an x-access "public" operation.
@@ -25,6 +26,16 @@ export type Viewer =
  */
 export type Scope = { sql: string, params: unknown[] }
 
+/** A viewer as JSON for the Rust access decisions. */
+const viewerJson =
+  (viewer: Viewer) =>
+    JSON.stringify(
+      { userId: viewer.userId ?? null
+      , anonymous: viewer.anonymous === true
+      , roles: viewer.roles ?? []
+      , signed: viewer.signed === true
+      })
+
 const NONE: Scope = { sql: '', params: [] }
 const NEVER: Scope = { sql: '0', params: [] }
 const MAX_INHERIT_DEPTH = 3
@@ -42,7 +53,9 @@ export const viewerOf =
 /** Report whether one of the viewer's roles allows the operation on every row. */
 export const granted =
   (viewer: Viewer, resource: ResourceMeta, operation: Operation) =>
-    Object.entries(resource.access.roles).some(
+    accessEngine === 'rust'
+      ? nativeRegistry(resource).granted(viewerJson(viewer), resource.type, operation)
+      : Object.entries(resource.access.roles).some(
       ([role, operations]) =>
         operations.includes(operation) && viewer.roles?.includes(role) === true)
 
@@ -80,6 +93,8 @@ export const readScope =
   , alias = resource.view
   /** Restrict reads to rows the viewer owns, may see by visibility, share, role or parent. */
   , depth = 0): Scope => {
+    if (accessEngine === 'rust')
+      return statementFromJson(JSON.parse(nativeRegistry(registry).readScope(viewerJson(viewer), resource.type, alias))) as Scope
     if (!viewer.userId && !viewer.anonymous) return NONE
     if (resource.access.signed.includes('read') && !viewer.signed) return NEVER
     if (granted(viewer, resource, 'read')) return NONE
@@ -129,6 +144,8 @@ export const readScope =
 /** Restrict updates to rows the user owns, holds a write share on, or has a role for. */
 export const writeScope =
   (viewer: Viewer, resource: ResourceMeta): Scope => {
+    if (accessEngine === 'rust')
+      return statementFromJson(JSON.parse(nativeRegistry(resource).writeScope(viewerJson(viewer), resource.type))) as Scope
     if (!viewer.userId) return viewer.anonymous ? NEVER : NONE
     if (granted(viewer, resource, 'update')) return NONE
 
@@ -142,6 +159,8 @@ export const writeScope =
 /** Restrict deletes to rows the user owns or has a role for. */
 export const deleteScope =
   (viewer: Viewer, resource: ResourceMeta): Scope => {
+    if (accessEngine === 'rust')
+      return statementFromJson(JSON.parse(nativeRegistry(resource).deleteScope(viewerJson(viewer), resource.type))) as Scope
     if (!viewer.userId) return viewer.anonymous ? NEVER : NONE
     if (granted(viewer, resource, 'delete')) return NONE
     return ownedBy(resource, resource.view, viewer.userId)
@@ -150,6 +169,13 @@ export const deleteScope =
 /** Decide from the row alone whether it is readable; undefined means "ask the database". */
 const quickRead =
   (viewer: Viewer, resource: ResourceMeta, row: Row): boolean | undefined => {
+    if (accessEngine === 'rust') {
+      const owner = typeof row.owner === 'string' ? row.owner : null
+      const visibility = typeof row.visibility === 'string' ? row.visibility : null
+      const answer =
+        nativeRegistry(resource).quickRead(viewerJson(viewer), resource.type, JSON.stringify({ owner, visibility }))
+      return answer === -1 ? undefined : answer === 1
+    }
     if (!viewer.userId && !viewer.anonymous) return true
     if (resource.access.signed.includes('read') && !viewer.signed) return false
     if (viewer.userId

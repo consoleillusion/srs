@@ -93,7 +93,7 @@ only accepted value.
 | `string` with `format: uuid` |  |
 | `blob`, default `uuid7()` when used as an ID |  |
 | `string` with `format: date-time` |  |
-| `integer` timestamp |  |
+| `integer` timestamp; a `default` must be an ISO 8601 date or date and time, as for filters ([HTTP API reference](#ref-api)) |  |
 | `string` with `format: byte` |  |
 | `blob` |  |
 | `integer` |  |

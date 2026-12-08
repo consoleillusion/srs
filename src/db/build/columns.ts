@@ -1,4 +1,5 @@
 import { snakeCase, storedAsJson, type ColumnSql, type JSONSchemaProperty } from '../schema-types.ts'
+import { parseIsoTime } from '../time.ts'
 
 const UUID_DEFAULT = '(uuid7())'
 
@@ -51,7 +52,7 @@ const defaultSql =
     if (storedAsJson(property))
       return quoted(JSON.stringify(value))
     if (property.format === 'date-time') {
-      const millis = typeof value === 'string' ? Date.parse(value) : NaN
+      const millis = typeof value === 'string' ? parseIsoTime(value) : NaN
       return Number.isFinite(millis) ? String(millis) : undefined
     }
     if (property.type === 'boolean') return value ? '1' : '0'

@@ -182,8 +182,10 @@ module loads in Bun and in Node.
 
 `SRS_IMPL_PROTOCOL=rust bun run test` runs every test with the server on the
 Rust protocol, and `SRS_IMPL_SCHEMA=rust bun run test` with the Rust schema
-engine; both can be set together. `spec/native-schema.test.ts` compares the
-two schema engines.
+engine, `SRS_IMPL_QUERY=rust` and `SRS_IMPL_ACCESS=rust` with the Rust query
+compiler and access decisions; any of them can be set together.
+`spec/native-schema.test.ts` and `spec/native-query.test.ts` compare the two
+implementations.
 
 `bun run build:wasm` builds the protocol as WebAssembly into `wasm/`, and
 `spec/protocol-wasm.test.ts` runs every protocol case through it

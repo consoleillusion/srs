@@ -98,7 +98,7 @@ jobs:
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
       - run: bun run build:native
-      - run: bun test spec/native.test.ts spec/native-protocol.test.ts spec/native-schema.test.ts
+      - run: bun test spec/native.test.ts spec/native-protocol.test.ts spec/native-schema.test.ts spec/native-query.test.ts
         env:
           SRS_NATIVE_REQUIRED: '1'
 
@@ -118,6 +118,8 @@ jobs:
         env:
           SRS_IMPL_PROTOCOL: rust
           SRS_IMPL_SCHEMA: rust
+          SRS_IMPL_QUERY: rust
+          SRS_IMPL_ACCESS: rust
           SRS_NATIVE_REQUIRED: '1'
 
   # The protocol as WebAssembly passes every protocol case (roadmap v0.8.1).

@@ -1,5 +1,6 @@
 import type { BuiltSchema, TableDef } from '../db/schema-types.ts'
 import { apiName, quote, selectSql } from '../db/views.ts'
+import { attachNativeRegistry } from '../native/query.ts'
 
 export type RelationshipMeta =
   { label: string
@@ -125,8 +126,10 @@ export const buildRegistry =
       if (view.exposed) register(view, view.tableName, true)
     }
 
-    return (
+    const registry: Registry =
       { resources
       , get: type => resources.get(type)
-      })
+      }
+    attachNativeRegistry(registry, built)
+    return registry
   }

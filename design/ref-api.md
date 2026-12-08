@@ -122,7 +122,11 @@ Collections support:
 - `filter[field][operator]=value` — `eq`, `ne`, `gt`, `ge`, `lt`, `le`, `in` and
   `nin` (comma-separated values), `contains`, `starts`, `ends`, and `null`
   (`true` or `false`). Values are converted to the column type and always passed
-  as SQL parameters. JSON:API reserves `filter` but does not define operators, so
+  as SQL parameters. A `date-time` value is Unix time in milliseconds or an ISO
+  8601 date (`2024-01-02`, midnight UTC) or date and time (`2024-01-02T03:04`,
+  with optional seconds, fraction and `Z` or `±hh:mm`; without an offset, the
+  server's local time); any other value, or a part out of range such as 30
+  February, returns `400`. JSON:API reserves `filter` but does not define operators, so
   this operator syntax is SRS’s own convention;
 - `fields[type]` — comma-separated attributes and relationship labels;
 - `include` — comma-separated relationship paths for a compound document. A path
