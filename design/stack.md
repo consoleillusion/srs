@@ -40,9 +40,9 @@ Used from series v0.8 ([Implementation plan](#implementation)).
 | `napi-rs` | Native module loaded by Bun during the piece-by-piece replacement. |
 | `wasm-bindgen` | WebAssembly build of the protocol crate for the client. |
 | `opaque-ke` | OPAQUE, with the same cipher suite and Argon2 settings as the TypeScript side. |
-| `snow` | Noise. |
-| `ed25519-dalek`, `x25519-dalek` | Signatures and key agreement where used outside `snow`. |
-| `chacha20poly1305`, `hkdf`, `hmac`, `sha2` | RustCrypto primitives. |
+| `x25519-dalek`, `blake2`, `hmac`, `chacha20poly1305` | Noise NK, built on these primitives in `crates/srs-protocol` rather than with a Noise library (D069). |
+| `ed25519-dalek` | Signatures, verified strictly. |
+| `hkdf`, `sha2` | RustCrypto key derivation and hashing; `chacha20poly1305` also gives XChaCha20-Poly1305 for the wrapped identity key. |
 | `zeroize` | Wipes secrets from memory after use. |
 | `axum` on `hyper` | HTTP, when Rust takes over the socket. |
 | `sqlx` or `sea-query` | Database access and SQL building for several dialects (v1.1). To be chosen in v1.1.0. |

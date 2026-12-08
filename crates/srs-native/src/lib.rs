@@ -15,14 +15,7 @@ pub fn version() -> &'static str {
 /// `lengthPrefixed` in `src/protocol/encoding.ts` does.
 #[napi]
 pub fn length_prefixed(fields: Vec<Buffer>) -> napi::Result<Buffer> {
-    let size = fields.iter().map(|field| 4 + field.len()).sum();
-    let mut out = Vec::with_capacity(size);
-    for field in &fields {
-        let length = u32::try_from(field.len()).map_err(|_| {
-            napi::Error::from_reason("out-of-range: a field does not fit in 32 bits")
-        })?;
-        out.extend_from_slice(&length.to_be_bytes());
-        out.extend_from_slice(field);
-    }
-    Ok(out.into())
+    srs_protocol::encoding::length_prefixed(&fields)
+        .map(Buffer::from)
+        .map_err(|error| napi::Error::from_reason(error.to_string()))
 }

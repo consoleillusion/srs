@@ -13,6 +13,7 @@ crate-type = ["cdylib"]
 [dependencies]
 napi = { version = "3", default-features = false, features = ["napi4"] }
 napi-derive = "3"
+srs-protocol = { path = "../srs-protocol" }
 
 [build-dependencies]
 napi-build = "2"

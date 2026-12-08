@@ -176,6 +176,12 @@ on TypeScript alone, and `spec/native.test.ts` skips its cases. With
 check the module against the TypeScript code and the protocol fixtures. The
 module loads in Bun and in Node.
 
+### The Rust crates
+`cargo test --workspace` runs the Rust tests, including
+`crates/srs-protocol/tests/conformance.rs`, which runs every case in
+`conformance/protocol/` against the Rust protocol and fails if any case is
+not built or does not pass.
+
 ### Against Turso Cloud
 `bun run test:remote` runs the conformance suites (protocol, schema, query,
 access and HTTP) against a scratch Turso database instead of embedded ones.
