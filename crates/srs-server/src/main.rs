@@ -4,6 +4,8 @@ mod accounts;
 mod ajv;
 mod api;
 mod app;
+mod backup;
+mod bearer;
 mod channels;
 mod commands;
 mod db;
@@ -11,12 +13,14 @@ mod error;
 mod http;
 mod keys;
 mod limits;
+mod metrics;
 mod opaque;
 mod server;
 mod system;
 mod types_file;
 mod util;
 mod validate;
+mod verify;
 
 const USAGE: &str = "srs: JSON Schema in, JSON:API server out
 
@@ -26,7 +30,26 @@ const USAGE: &str = "srs: JSON Schema in, JSON:API server out
       every schema change. An existing OPAQUE_SERVER_SETUP is never replaced.
 
   srs serve [--dir .srs] [--port 5734]
-      Apply the migrations and start the server.
+      Apply the migrations and start the server. Set SRS_BACKUP_DIR to take
+      scheduled backups while it runs.
+
+  srs migrate [--dir .srs]
+      Apply the migrations to the database without serving: the embedded file,
+      or the remote one when SRS_DATABASE_URL is set.
+
+  srs backup <file>
+      Write a verified copy of the database (DB_PATH). Needs the server stopped.
+
+  srs restore <file> [--force]
+      Replace the database (DB_PATH) with a verified backup. Needs the server stopped.
+
+  srs rotate-keys [--days 30]
+      Create a new server key bundle and a transition statement signed by the
+      current one (SRS_SERVER_KEYS). Pinned clients follow it for --days days.
+
+  srs verify-signatures
+      Check every retained request signature against its certificate and the
+      user's identity key, from the database alone. Needs the server stopped.
 ";
 
 /// Load `.env` from the working folder without replacing settings already made.
@@ -64,6 +87,8 @@ struct Args {
     positionals: Vec<String>,
     dir: Option<String>,
     port: Option<String>,
+    days: Option<String>,
+    force: bool,
 }
 
 fn parse(args: &[String]) -> Result<Args, String> {
@@ -71,6 +96,8 @@ fn parse(args: &[String]) -> Result<Args, String> {
         positionals: vec![],
         dir: None,
         port: None,
+        days: None,
+        force: false,
     };
     let mut i = 0;
     while i < args.len() {
@@ -88,6 +115,10 @@ fn parse(args: &[String]) -> Result<Args, String> {
             out.dir = Some(take("dir")?);
         } else if arg == "--port" || arg.starts_with("--port=") {
             out.port = Some(take("port")?);
+        } else if arg == "--days" || arg.starts_with("--days=") {
+            out.days = Some(take("days")?);
+        } else if arg == "--force" {
+            out.force = true;
         } else if arg.starts_with("--") {
             return Err(format!("Unknown option '{arg}'"));
         } else {
@@ -98,6 +129,50 @@ fn parse(args: &[String]) -> Result<Args, String> {
     Ok(out)
 }
 
+fn runtime() -> Result<tokio::runtime::Runtime, String> {
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .map_err(|e| e.to_string())
+}
+
+fn run(command: &str, rest: &[String]) -> Result<(), String> {
+    let args = parse(rest)?;
+    match command {
+        "init" => commands::init(&args.positionals, args.dir.as_deref()),
+        "serve" => {
+            let port = match &args.port {
+                Some(p) => Some(
+                    p.parse::<u16>()
+                        .map_err(|_| format!("--port must be a port number, got \"{p}\""))?,
+                ),
+                None => None,
+            };
+            runtime()?.block_on(commands::serve(args.dir.as_deref(), port))
+        }
+        "migrate" => runtime()?.block_on(commands::migrate(args.dir.as_deref())),
+        "backup" => match args.positionals.first() {
+            Some(file) => runtime()?.block_on(commands::backup(file)),
+            None => Err("Give backup a file to write, e.g. `srs backup backups/srs.db`.".into()),
+        },
+        "restore" => match args.positionals.first() {
+            Some(file) => runtime()?.block_on(commands::restore(file, args.force)),
+            None => Err("Give restore a backup file, e.g. `srs restore backups/srs.db`.".into()),
+        },
+        "rotate-keys" => {
+            let days = match &args.days {
+                Some(d) => d
+                    .parse::<f64>()
+                    .map_err(|_| "--days must be at least 1".to_owned())?,
+                None => 30.0,
+            };
+            commands::rotate_keys(days)
+        }
+        "verify-signatures" => runtime()?.block_on(commands::verify_signatures()),
+        other => Err(format!("Unknown command \"{other}\".\n\n{USAGE}")),
+    }
+}
+
 fn main() {
     load_env_file();
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -105,30 +180,11 @@ fn main() {
         print!("{USAGE}");
         return;
     };
-    let rest = &args[1..];
-    let result = match command.as_str() {
-        "init" => parse(rest).and_then(|a| commands::init(&a.positionals, a.dir.as_deref())),
-        "serve" => parse(rest).and_then(|a| {
-            let port = match a.port {
-                Some(p) => Some(
-                    p.parse::<u16>()
-                        .map_err(|_| format!("--port must be a port number, got \"{p}\""))?,
-                ),
-                None => None,
-            };
-            tokio::runtime::Builder::new_multi_thread()
-                .enable_all()
-                .build()
-                .map_err(|e| e.to_string())?
-                .block_on(commands::serve(a.dir.as_deref(), port))
-        }),
-        "help" | "--help" | "-h" => {
-            print!("{USAGE}");
-            Ok(())
-        }
-        other => Err(format!("Unknown command \"{other}\".\n\n{USAGE}")),
-    };
-    if let Err(message) = result {
+    if matches!(command.as_str(), "help" | "--help" | "-h") {
+        print!("{USAGE}");
+        return;
+    }
+    if let Err(message) = run(&command, &args[1..]) {
         eprintln!("{message}");
         std::process::exit(1);
     }

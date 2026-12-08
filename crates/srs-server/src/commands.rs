@@ -317,31 +317,29 @@ fn remote_settings() -> Result<Option<RemoteSettings>> {
 /// Build the server's state, as `createServerApp`.
 pub async fn create_app(loaded: &[LoadedSchema], db: Db, migrations: Option<&Path>) -> Result<App> {
     let transport = env("SRS_TRANSPORT").unwrap_or_else(|| "noise".into());
-    if transport == "bearer" {
-        return Err("The Rust server serves only the Noise transport; SRS_TRANSPORT=bearer needs the TypeScript server.".into());
-    }
-    if transport != "noise" {
+    if transport != "noise" && transport != "bearer" {
         return Err(format!(
             "SRS_TRANSPORT must be \"noise\" or \"bearer\", got \"{transport}\""
         ));
     }
-    let server_keys = env("SRS_SERVER_KEYS").filter(|x| !x.is_empty()).ok_or_else(|| {
-        format!(
-            "SRS_SERVER_KEYS is required for the Noise transport; run the init command (`{} init <schemas>`) to create it.",
+    let keys_setting = env("SRS_SERVER_KEYS").filter(|x| !x.is_empty());
+    if transport == "noise" && keys_setting.is_none() {
+        return Err(format!(
+            "SRS_SERVER_KEYS is required for the Noise transport; run the init command (`{} init <schemas>`) to create it, or set SRS_TRANSPORT=bearer to serve over TLS instead.",
             invocation()
-        )
-    })?;
+        ));
+    }
     let setup = env("OPAQUE_SERVER_SETUP")
         .filter(|x| !x.is_empty())
         .ok_or_else(|| format!("OPAQUE_SERVER_SETUP is required; run the init command (`{} init <schemas>`) to create it.", invocation()))?;
-    let server_keys = parse_server_keys(&server_keys)?;
+    let server_keys = keys_setting.as_deref().map(parse_server_keys).transpose()?;
     let previous = env("SRS_PREVIOUS_SERVER_KEYS");
     let transition = env("SRS_KEY_TRANSITION");
     if previous.is_some() != transition.is_some() {
         return Err("SRS_PREVIOUS_SERVER_KEYS and SRS_KEY_TRANSITION are set together, by the rotate-keys command".into());
     }
-    let rotation = match (previous, transition) {
-        (Some(previous), Some(transition)) => {
+    let rotation = match (previous, transition, &server_keys) {
+        (Some(previous), Some(transition), Some(server_keys)) => {
             let previous = parse_server_keys(&previous)?;
             let transition = parse_transition(&transition)?;
             srs_protocol::server_keys::check_transition(
@@ -371,6 +369,7 @@ pub async fn create_app(loaded: &[LoadedSchema], db: Db, migrations: Option<&Pat
         registry,
         opaque: crate::opaque::parse_setup(&setup)?,
         server_keys,
+        bearer: transport == "bearer",
         rotation,
         channels: Default::default(),
         rate: WindowLimiter::new(http.rate_limit_per_minute),
@@ -383,7 +382,141 @@ pub async fn create_app(loaded: &[LoadedSchema], db: Db, migrations: Option<&Pat
         retain_reads: env("SRS_RETAIN_READS").as_deref() == Some("true"),
         allow_reset: env("SRS_ALLOW_RESET").as_deref() != Some("false"),
         base: String::new(),
+        metrics: None,
     })
+}
+
+fn check_schemas(dir: &Path) -> Result<ProjectConfig> {
+    let config = read_config(dir)?;
+    let loaded = load(&config.schemas)?;
+    if schema_hash(&loaded) != config.schema_hash {
+        return Err(format!(
+            "The schemas changed since init. Run `{} init {}` again first.",
+            invocation(),
+            config.schemas.join(" ")
+        ));
+    }
+    Ok(config)
+}
+
+fn db_path() -> PathBuf {
+    absolute(&env("DB_PATH").unwrap_or_else(|| ".db".into()))
+}
+
+/// `migrate`.
+pub async fn migrate(dir: Option<&str>) -> Result<()> {
+    let dir = absolute(dir.unwrap_or(DEFAULT_DIR));
+    check_schemas(&dir)?;
+    let remote = remote_settings()?;
+    let db = match &remote {
+        Some(settings) => Db::remote(settings.clone()),
+        None => Db::embedded(&db_path().display().to_string())
+            .await
+            .map_err(|e| e.message)?,
+    };
+    let result = apply_migrations(&db, &dir.join("migrations")).await;
+    db.close().await;
+    result?;
+    println!(
+        "Migrations applied to {}.",
+        remote.map_or_else(|| db_path().display().to_string(), |r| r.url)
+    );
+    Ok(())
+}
+
+/// `backup`.
+pub async fn backup(file: &str) -> Result<()> {
+    if remote_settings()?.is_some() {
+        return Err("backup copies the embedded database file; a remote database is backed up by Turso (point-in-time recovery).".into());
+    }
+    let db = Db::embedded(&db_path().display().to_string())
+        .await
+        .map_err(|e| e.message)?;
+    let result = crate::backup::backup_database(&db, Path::new(file)).await;
+    db.close().await;
+    result?;
+    println!("Backed up to {}", absolute(file).display());
+    Ok(())
+}
+
+/// `restore`.
+pub async fn restore(file: &str, force: bool) -> Result<()> {
+    let target = db_path();
+    crate::backup::restore_database(Path::new(file), &target, force).await?;
+    println!(
+        "Restored {} to {}",
+        absolute(file).display(),
+        target.display()
+    );
+    Ok(())
+}
+
+/// `rotate-keys`.
+pub fn rotate_keys(days: f64) -> Result<()> {
+    let current = env("SRS_SERVER_KEYS")
+        .filter(|x| !x.is_empty())
+        .ok_or("SRS_SERVER_KEYS must be set to the bundle being replaced")?;
+    if !days.is_finite() || days < 1.0 {
+        return Err("--days must be at least 1".into());
+    }
+    let previous = parse_server_keys(&current)?;
+    let (next, setting) = create_server_keys();
+    let stop_at = crate::util::now() + (days * 24.0 * 60.0 * 60_000.0) as i64;
+    let message = srs_protocol::server_keys::transition_message(
+        &previous.public,
+        &next.public,
+        stop_at as u64,
+    )
+    .map_err(|e| e.to_string())?;
+    let signature = srs_protocol::accounts::ed25519_sign(&message, &previous.ed25519_private)
+        .map_err(|e| e.to_string())?;
+    let mut raw = (stop_at as u64).to_be_bytes().to_vec();
+    raw.extend_from_slice(&signature);
+    let transition = format!(
+        "{}{}",
+        crate::keys::TRANSITION_PREFIX,
+        crate::util::b64(&raw)
+    );
+    println!(
+        "Set these three settings (keep them secret), then restart:\n\n  SRS_SERVER_KEYS={setting}\n  SRS_PREVIOUS_SERVER_KEYS={current}\n  SRS_KEY_TRANSITION={transition}\n\nClients pinned to {} move to {} on their own until {}. After that, remove SRS_PREVIOUS_SERVER_KEYS and SRS_KEY_TRANSITION; clients that have not moved must be given the new fingerprint by hand.",
+        previous.fingerprint,
+        next.fingerprint,
+        crate::util::iso(stop_at)
+    );
+    Ok(())
+}
+
+/// `verify-signatures`.
+pub async fn verify_signatures() -> Result<()> {
+    let db = Db::embedded(&db_path().display().to_string())
+        .await
+        .map_err(|e| e.message)?;
+    let results = crate::verify::verify_retained_signatures(&db).await;
+    db.close().await;
+    let results = results?;
+    for result in &results {
+        println!(
+            "{} {} {} {}{}",
+            if result.valid { "ok     " } else { "INVALID" },
+            result.audit_id,
+            result.action,
+            result.resource,
+            result
+                .reason
+                .as_ref()
+                .map(|r| format!(" ({r})"))
+                .unwrap_or_default()
+        );
+    }
+    let invalid = results.iter().filter(|x| !x.valid).count();
+    println!(
+        "\n{} retained signatures, {invalid} invalid.",
+        results.len()
+    );
+    if invalid > 0 {
+        std::process::exit(1);
+    }
+    Ok(())
 }
 
 /// `serve`.
@@ -404,8 +537,19 @@ pub async fn serve(dir: Option<&str>, port: Option<u16>) -> Result<()> {
             .await
             .map_err(|e| e.message)?,
     };
+    let remote = remote_settings()?.is_some();
     let migrations = dir.join("migrations");
-    let app = Arc::new(create_app(&loaded, db, Some(&migrations)).await?);
+    let metrics_port = match env("SRS_METRICS_PORT").filter(|x| !x.is_empty()) {
+        Some(p) => Some(
+            p.parse::<u16>()
+                .map_err(|_| format!("SRS_METRICS_PORT must be a port number, got \"{p}\""))?,
+        ),
+        None => None,
+    };
+    let mut app = create_app(&loaded, db, Some(&migrations)).await?;
+    let metrics = metrics_port.map(|_| Arc::new(crate::metrics::Metrics::default()));
+    app.metrics = metrics.clone();
+    let app = Arc::new(app);
     let port = match port {
         Some(port) => port,
         None => env("PORT").map_or(Ok(5734), |p| {
@@ -413,5 +557,43 @@ pub async fn serve(dir: Option<&str>, port: Option<u16>) -> Result<()> {
                 .map_err(|_| format!("PORT must be a port number, got \"{p}\""))
         })?,
     };
-    crate::server::run(app, port).await
+    let metrics_server = match (&metrics, metrics_port) {
+        (Some(metrics), Some(port)) => Some(crate::metrics::serve(metrics.clone(), port).await?),
+        _ => None,
+    };
+    let backups = match env("SRS_BACKUP_DIR").filter(|x| !x.is_empty()) {
+        Some(backup_dir) if !remote => {
+            let invalid_hours = || {
+                "SRS_BACKUP_INTERVAL_HOURS must be a number of hours of at least 1/60".to_owned()
+            };
+            let invalid_keep = || "SRS_BACKUP_KEEP must be a whole number of at least 1".to_owned();
+            let hours: f64 = env("SRS_BACKUP_INTERVAL_HOURS")
+                .map_or(Ok(24.0), |h| h.parse::<f64>().map_err(|_| invalid_hours()))?;
+            let keep: f64 = env("SRS_BACKUP_KEEP")
+                .map_or(Ok(7.0), |k| k.parse::<f64>().map_err(|_| invalid_keep()))?;
+            if keep.fract() != 0.0 || keep < 1.0 {
+                return Err(invalid_keep());
+            }
+            let schedule = crate::backup::Schedule {
+                dir: absolute(&backup_dir),
+                interval_ms: hours * 3_600_000.0,
+                keep: keep as usize,
+            };
+            Some(crate::backup::start_schedule(app.db.clone(), schedule, metrics.clone()).await?)
+        }
+        _ => None,
+    };
+    if remote {
+        println!("Using the remote database at SRS_DATABASE_URL; back it up with Turso.");
+    } else if backups.is_none() {
+        eprintln!("SRS_BACKUP_DIR is not set, so no backups are being taken.");
+    }
+    let result = crate::server::run(app, port).await;
+    if let Some(task) = backups {
+        task.abort();
+    }
+    if let Some(task) = metrics_server {
+        task.abort();
+    }
+    result
 }

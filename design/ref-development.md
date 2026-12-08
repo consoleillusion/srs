@@ -200,7 +200,11 @@ it when `SRS_CONFORMANCE_SERVER` names it:
 bun run build:server
 SRS_CONFORMANCE_SERVER="$PWD/native/srs.linux-x64" bun test spec/conformance.test.ts -t 'conformance: http'
 SRS_CONFORMANCE_SERVER="$PWD/native/srs.linux-x64" bun run test:remote --stub
+SRS_RUST_SERVER="$PWD/native/srs.linux-x64" bun test spec/rust-server.test.ts
 ```
+
+`spec/rust-server.test.ts` runs the program's bearer transport, metrics,
+backups and other commands; it skips unless `SRS_RUST_SERVER` names it.
 
 `bun run build:wasm` builds the protocol as WebAssembly into `wasm/`, and
 `spec/protocol-wasm.test.ts` runs every protocol case through it

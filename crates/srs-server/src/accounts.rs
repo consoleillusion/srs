@@ -121,9 +121,12 @@ pub struct KeyRow<'a> {
     pub id: &'a str,
     pub kind: &'a str,
     pub jwk: Option<Json>,
+    pub client_jwk: Option<Json>,
     pub material: Option<String>,
     pub expires_at: Option<i64>,
     pub user_id: Option<&'a str>,
+    /// The stored id, when it is not the UUID's bytes (bearer sessions).
+    pub key: Option<Vec<u8>>,
 }
 
 /// `insertKey`.
@@ -132,10 +135,10 @@ pub async fn insert_key(db: &Db, row: KeyRow<'_>) -> ApiResult<()> {
     db.run(
         "INSERT INTO `key` (`id`, `type`, `jwk`, `client_jwk`, `material`, `expires_at`, `user_id`, `owner`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         vec![
-            uuid_value(row.id),
+            row.key.map_or_else(|| uuid_value(row.id), Value::Blob),
             Value::Text(row.kind.into()),
             row.jwk.map_or(Value::Null, |j| Value::Text(srs_schema::js::stringify(&j))),
-            Value::Null,
+            row.client_jwk.map_or(Value::Null, |j| Value::Text(srs_schema::js::stringify(&j))),
             row.material.map_or(Value::Null, Value::Text),
             row.expires_at.map_or(Value::Null, Value::Integer),
             user.clone(),

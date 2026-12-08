@@ -52,13 +52,16 @@ Status: **Implemented** — kept current with every change.
   stand-in (`bun run test:remote --stub`). CI runs them against Turso Cloud
   too.
 - The server in Rust (`crates/srs-server`): one program, `srs`, with the
-  `init` and `serve` commands, the Noise transport, accounts and their
-  lifecycle, and the JSON:API, with the system schemas built in. It passes
-  the HTTP suite with no Bun process, on the embedded database and on a
-  remote one through the stand-in, and `bun run build:server` builds it as a
-  static Linux binary, which CI tests and each release carries. Its `init`
-  writes the same configuration, migrations and types as the TypeScript one,
-  so either server can serve a folder the other initialised.
+  system schemas built in. It serves the Noise and bearer transports,
+  accounts and their lifecycle, and the JSON:API, with metrics and scheduled
+  backups, and has the `init`, `serve`, `migrate`, `backup`, `restore`,
+  `rotate-keys` and `verify-signatures` commands. It passes the HTTP suite
+  with no Bun process, on the embedded database and on a remote one through
+  the stand-in; `spec/rust-server.test.ts` runs its other features. `bun run
+  build:server` builds it as a static Linux binary, which CI tests and each
+  release carries. Its `init` writes the same configuration, migrations and
+  types as the TypeScript one, so either server can serve a folder the other
+  initialised.
 
 ## Specified, not built
 
@@ -85,12 +88,8 @@ Everything with state **Next**, **Later** or **Open** in [Roadmap](#roadmap).
 - With the Rust schema engine, a YAML syntax error is worded by the Rust YAML
   parser, and a file with several meta-schema problems may list them in a
   different order; both still name the file, document, line and keyword.
-- The Rust server serves only the Noise transport; a bearer deployment
-  (`SRS_TRANSPORT=bearer`) needs the TypeScript server.
-- The Rust server has the `init` and `serve` commands only. Metrics
-  (`SRS_METRICS_PORT`), scheduled backups (`SRS_BACKUP_DIR`) and the other
-  commands (`migrate`, `backup`, `restore`, `rotate-keys`,
-  `verify-signatures`, `import`, `publish`, `console`) are TypeScript.
+- The Rust program has no `import`, `publish` or `console` command, and no
+  serverless handler; those are TypeScript.
 - The static binary is built for Linux on x86-64. On macOS and Windows
   `bun run build:server` builds an ordinary program for that system.
 - In the `schemas.json` the Rust `init` writes, the system schemas' `source`

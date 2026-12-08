@@ -158,9 +158,9 @@ interface, so each can be swapped without touching the others.
   only through the native module.
 1. **HTTP and accounts** (`srs-server`): the Rust binary takes over the socket,
   routing, OPAQUE handling and the remaining handlers. Bun is no longer needed.
-  The result is one static binary. **Implemented** for the Noise transport
-  (`crates/srs-server`, `bun run build:server`); it passes the HTTP suite
-  with `SRS_CONFORMANCE_SERVER` naming it.
+  The result is one static binary. **Implemented** (`crates/srs-server`,
+  `bun run build:server`): it passes the HTTP suite with
+  `SRS_CONFORMANCE_SERVER` naming it.
 
 The stage ends when that binary has served techstudy.app in production for
 thirty consecutive days on one version, which becomes `v1.0.0` (D068).

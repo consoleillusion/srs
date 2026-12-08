@@ -52,7 +52,9 @@ pub struct App {
     pub built: BuiltSchema,
     pub registry: Registry,
     pub opaque: ServerSetup<Suite>,
-    pub server_keys: ServerKeys,
+    pub server_keys: Option<ServerKeys>,
+    /// Whether requests come in the clear over TLS with bearer sessions, not through Noise channels.
+    pub bearer: bool,
     pub rotation: Option<(ServerKeys, Transition)>,
     pub channels: ChannelStore,
     pub http: HttpOptions,
@@ -63,11 +65,47 @@ pub struct App {
     pub base: String,
     pub rate: WindowLimiter,
     pub handshakes: WindowLimiter,
+    pub metrics: Option<Arc<crate::metrics::Metrics>>,
 }
 
 impl App {
-    /// Count a login for the metrics; nothing is kept yet.
-    pub fn login_outcome(&self, _ok: bool) {}
+    /// Count a login for the metrics.
+    pub fn login_outcome(&self, ok: bool) {
+        if let Some(metrics) = &self.metrics {
+            metrics.login(ok);
+        }
+    }
+}
+
+/// The route pattern a request matched, for the metrics.
+fn route_label(req: &Req) -> String {
+    let path = req.path.as_str();
+    if CLEAR_ROUTES.contains(&path) || path == "/" {
+        return path.to_owned();
+    }
+    let segments: Vec<&str> = path.strip_prefix('/').unwrap_or(path).split('/').collect();
+    if segments.first() == Some(&"account") {
+        let id = |i: usize| segments.get(i).is_some_and(|x| !x.is_empty());
+        let label = match segments.as_slice() {
+            [_, "login", "current"] => "/account/login/current".to_owned(),
+            [_, "users", _, action] if id(2) => format!("/account/users/:id/{action}"),
+            [_, step, _] if id(2) => format!("/account/{step}/:id"),
+            [_, step] => format!("/account/{step}"),
+            [_, a, b] => format!("/account/{a}/{b}"),
+            _ => "/*".to_owned(),
+        };
+        return label;
+    }
+    if segments.iter().any(|x| x.is_empty()) {
+        return "/*".into();
+    }
+    match segments.len() {
+        1 => "/:type".into(),
+        2 => "/:type/:id".into(),
+        3 => "/:type/:id/:rel".into(),
+        4 if segments[2] == "relationships" => "/:type/:id/relationships/:rel".into(),
+        _ => "/*".into(),
+    }
 }
 
 /// `rolesOf`.
@@ -96,6 +134,14 @@ pub fn handle<'a>(app: &'a Arc<App>, req: Req) -> Boxed<'a> {
         });
         let mut user = None;
         let mut resp = layered(app, &req, &mut user).await;
+        if let Some(metrics) = &app.metrics {
+            metrics.request(
+                &req.method,
+                &route_label(&req),
+                resp.status,
+                started.elapsed().as_secs_f64(),
+            );
+        }
         if let Some(id) = &request_id {
             resp.set("x-request-id", id.clone());
             println!(
@@ -287,24 +333,51 @@ async fn route(app: &Arc<App>, req: &Req, user: &mut Option<String>) -> ApiResul
         _ => {}
     }
 
-    if req.inner.is_none() && !CLEAR_ROUTES.contains(&path) {
+    if !app.bearer && req.inner.is_none() && !CLEAR_ROUTES.contains(&path) {
         return Ok(upgrade_required(req));
     }
 
-    match (method, path) {
-        ("GET" | "HEAD", "/noise/keys") => {
-            return Ok(Resp::json(
-                200,
-                &public_bundle(&app.server_keys, app.rotation.as_ref(), now() as u64),
-            ))
+    if let Some(keys) = &app.server_keys {
+        match (method, path) {
+            ("GET" | "HEAD", "/noise/keys") => {
+                return Ok(Resp::json(
+                    200,
+                    &public_bundle(keys, app.rotation.as_ref(), now() as u64),
+                ))
+            }
+            ("POST", "/noise/handshake") => return Ok(handshake(app, keys, req)),
+            ("POST", "/noise") => return Ok(envelope(app, req).await),
+            _ => {}
         }
-        ("POST", "/noise/handshake") => return Ok(handshake(app, req)),
-        ("POST", "/noise") => return Ok(envelope(app, req).await),
-        _ => {}
     }
 
     let segments: Vec<&str> = path.strip_prefix('/').unwrap_or(path).split('/').collect();
     let decoded: Vec<String> = segments.iter().map(|x| decode_segment(x)).collect();
+
+    // OPAQUE through `/key`, for bearer sessions.
+    if decoded.first().map(String::as_str) == Some("key") && decoded.len() <= 2 {
+        let client = client_address(req, app.http.trusted_proxy_hops);
+        let found = match (method, decoded.get(1).map(String::as_str)) {
+            ("POST", None) => Some(crate::bearer::post_key(app, req, &client).await),
+            ("OPTIONS", None) => Some(Ok(Resp::empty(204).with("allow", "POST, OPTIONS"))),
+            ("GET" | "HEAD", Some(id)) if !id.is_empty() => {
+                Some(crate::bearer::get_key(app, id).await)
+            }
+            ("PATCH", Some(id)) if !id.is_empty() => {
+                Some(crate::bearer::patch_key(app, req, id).await)
+            }
+            ("DELETE", Some(id)) if !id.is_empty() => {
+                Some(crate::bearer::delete_key(app, id).await)
+            }
+            ("OPTIONS", Some(id)) if !id.is_empty() => Some(Ok(
+                Resp::empty(204).with("allow", "GET, HEAD, PATCH, DELETE, OPTIONS")
+            )),
+            _ => None,
+        };
+        if let Some(result) = found {
+            return result;
+        }
+    }
 
     // The account routes come before the resource routes.
     if decoded.first().map(String::as_str) == Some("account") {
@@ -354,7 +427,7 @@ async fn route(app: &Arc<App>, req: &Req, user: &mut Option<String>) -> ApiResul
     }
 
     if path == "/" {
-        let viewer = session_viewer(app, req)?;
+        let (viewer, _) = session_of(app, req).await?;
         *user = viewer.user_id.clone();
         let ctx = Ctx::from(req, viewer, &app.base);
         return match method {
@@ -531,23 +604,24 @@ fn negotiate(req: &Req, nested: bool, known: bool) -> ApiResult<()> {
     Ok(())
 }
 
-/// The viewer of a request that needs a session.
-fn session_viewer(app: &App, req: &Req) -> ApiResult<Viewer> {
-    let inner = req
-        .inner
-        .as_ref()
-        .ok_or_else(|| unauthorized("Session is required"))?;
-    let login = app
-        .channels
-        .get(&inner.sid)
-        .and_then(|c| c.login)
-        .ok_or_else(|| unauthorized("Session is required"))?;
-    Ok(Viewer {
-        user_id: Some(login.user_id),
+/// The viewer of a request that needs a session, and its bearer session if it came in the clear.
+async fn session_of(app: &App, req: &Req) -> ApiResult<(Viewer, Option<crate::bearer::Session>)> {
+    let viewer = |user_id: String| Viewer {
+        user_id: Some(user_id),
         anonymous: false,
         roles: vec![],
         signed: false,
-    })
+    };
+    if let Some(inner) = &req.inner {
+        let login = app
+            .channels
+            .get(&inner.sid)
+            .and_then(|c| c.login)
+            .ok_or_else(|| unauthorized("Session is required"))?;
+        return Ok((viewer(login.user_id), None));
+    }
+    let session = crate::bearer::session(app, req).await?;
+    Ok((viewer(session.user_id.clone()), Some(session)))
 }
 
 /// The guard in front of every resource route.
@@ -584,12 +658,25 @@ async fn guard(app: &App, req: &Req, kind: &str, nested: bool) -> ApiResult<Ctx>
             &app.base,
         ));
     }
-    let mut viewer = session_viewer(app, req)?;
-    let inner_signed = req.inner.as_ref().is_some_and(|i| i.signed);
-    if signed && !inner_signed {
-        return Err(unauthorized("This request must be signed"));
-    }
-    viewer.signed = inner_signed;
+    let (mut viewer, session) = session_of(app, req).await?;
+    viewer.signed = match (&req.inner, &session) {
+        (Some(inner), _) => {
+            if signed && !inner.signed {
+                return Err(unauthorized("This request must be signed"));
+            }
+            inner.signed
+        }
+        (None, Some(session)) => {
+            let ctx = Ctx::from(req, Viewer::default(), &app.base);
+            let public_path = ctx
+                .url
+                .strip_prefix(&req.origin)
+                .unwrap_or(&ctx.url)
+                .to_owned();
+            crate::bearer::verify_signed_request(app, req, session, signed, &public_path).await?
+        }
+        (None, None) => false,
+    };
     viewer.roles = roles_of(app, viewer.user_id.as_deref().unwrap_or_default()).await?;
     Ok(Ctx::from(req, viewer, &app.base))
 }
@@ -606,7 +693,7 @@ fn noise_reply(body: Vec<u8>) -> Resp {
 }
 
 /// `POST /noise/handshake`.
-fn handshake(app: &App, req: &Req) -> Resp {
+fn handshake(app: &App, keys: &ServerKeys, req: &Req) -> Resp {
     if !app
         .handshakes
         .allow(&client_address(req, app.http.trusted_proxy_hops))
@@ -632,7 +719,7 @@ fn handshake(app: &App, req: &Req) -> Resp {
     if req.body.len() != MESSAGE_1_LENGTH {
         return failed();
     }
-    let mut bundles = vec![&app.server_keys];
+    let mut bundles = vec![keys];
     if let Some((previous, transition)) = &app.rotation {
         if (now() as u64) < transition.stop_at {
             bundles.push(previous);
