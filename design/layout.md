@@ -15,6 +15,7 @@ src/
     build/           columns, relations, DDL, plans, views
     derive/          join tables and inverse relations
   helper/          database connection
+  native/          loader for the Rust native module
   schema/          sample user schemas
     system/          system schemas, always loaded
   seed/            sample JSON:API documents for tests
@@ -27,7 +28,7 @@ src/
   serverless.ts    the request handler for serverless platforms
   index.ts         public library exports
 scripts/           `bun run try`, test-remote.ts, check-package.ts, check-book.ts,
-                   and conformance-case.ts for writing new cases
+                   build-native.ts, and conformance-case.ts for writing new cases
 spec/              end-to-end tests through the app, and the browser test
   conformance/     the TypeScript runner for conformance/
   fixtures/        schemas and databases the tests use
@@ -40,7 +41,9 @@ doc/               generated API reference (bun run docs); not committed
 conformance/       language-neutral conformance suites
   protocol/          protocol cases by topic
   schema/ query/ access/ http/   the other suites
-crates/            planned: Rust crates (v1.1)
+crates/            Rust crates (v0.8)
+  srs-native/      the Node-API module Bun loads during the replacement
+Cargo.toml         the Rust workspace
 .github/workflows/ CI
 Containerfile      container image (Podman or Docker)
 CHANGELOG.md       every released version

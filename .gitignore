@@ -48,3 +48,7 @@ dist/srs.pdf
 
 # bun run try
 .try/
+
+# Rust build output (cargo) and the native module (bun run build:native)
+target/
+native/

@@ -44,7 +44,8 @@
     "design": "sh design/build.sh",
     "try": "bun scripts/try.ts",
     "test:remote": "bun scripts/test-remote.ts",
-    "check:package": "bun scripts/check-package.ts"
+    "check:package": "bun scripts/check-package.ts",
+    "build:native": "bun scripts/build-native.ts"
   },
   "dependencies": {
     "@apidevtools/json-schema-ref-parser": "^16.0.7",

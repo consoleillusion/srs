@@ -1,0 +1,12 @@
+[workspace]
+members = ["crates/*"]
+resolver = "2"
+
+[workspace.package]
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/consoleillusion/srs"
+
+[profile.release]
+lto = true
+strip = "symbols"

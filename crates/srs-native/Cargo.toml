@@ -1,0 +1,18 @@
+[package]
+name = "srs-native"
+version = "0.1.0"
+description = "The Node-API module that Bun loads while Rust replaces SRS piece by piece"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+napi = { version = "3", default-features = false, features = ["napi4"] }
+napi-derive = "3"
+
+[build-dependencies]
+napi-build = "2"

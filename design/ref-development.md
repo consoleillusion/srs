@@ -5,7 +5,8 @@ Status: **Implemented**.
 
 ## Requirements
 - Bun 1.4 or newer;
-- a writable folder for the SQLite database.
+- a writable folder for the SQLite database;
+- for the Rust work only, a Rust toolchain (`cargo`).
 
 ## Running the CLI
 
@@ -165,6 +166,15 @@ sorted order, build the schema, and call the Hono app through
 
 Tests do not use the development `.db` file, so they can run while the dev
 server is open.
+
+### The Rust native module
+`bun run build:native` builds `crates/srs-native` in release mode and copies it
+into `native/`, named for the platform and architecture, where
+`src/native/index.ts` loads it. Nothing depends on it yet: without it, SRS runs
+on TypeScript alone, and `spec/native.test.ts` skips its cases. With
+`SRS_NATIVE_REQUIRED=1`, as in CI, a missing module fails the test. The cases
+check the module against the TypeScript code and the protocol fixtures. The
+module loads in Bun and in Node.
 
 ### Against Turso Cloud
 `bun run test:remote` runs the conformance suites (protocol, schema, query,
