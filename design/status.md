@@ -30,6 +30,12 @@ Status: **Implemented** — kept current with every change.
   runs its protocol through the native module (`crates/srs-native`) and passes
   every test. `spec/native-protocol.test.ts` compares the two implementations
   on random and malformed inputs.
+- The schema engine in Rust (`crates/srs-schema`): loading schema files
+  (JSON, YAML, `$ref`), the meta-schema check, share and join tables, tables,
+  views, authored views and migration plans. It passes the schema suite, and
+  with `SRS_IMPL_SCHEMA=rust` every test passes. `spec/native-schema.test.ts`
+  checks that both engines give the same loaded schemas, built schema, error
+  messages and migrations for every schema set in the repository.
 
 ## Specified, not built
 
@@ -53,6 +59,11 @@ Everything with state **Next**, **Later** or **Open** in [Roadmap](#roadmap).
   Windows, which closes v0.8.0 once it passes there.
 - The WebAssembly build exposes only the conformance runner; the browser
   client keeps using the TypeScript protocol until its API is added.
+- With the Rust schema engine, a YAML syntax error is worded by the Rust YAML
+  parser, and a file with several meta-schema problems may list them in a
+  different order; both still name the file, document, line and keyword.
+- The `init` command is still TypeScript; it moves to Rust with the server
+  (v0.8.6).
 
 ## Open questions
 

@@ -4,11 +4,12 @@ import { deriveSchemas } from './derive-schemas.ts'
 import { type BuiltSchema, type JSONSchema, type LoadedSchema, type TableDef } from './schema-types.ts'
 import { buildTablePlan } from './build/plan.ts'
 import { createIndexSql, createTableSql, sortPlansByDependencies } from './build/ddl.ts'
+import { rustBuildSchema, schemaEngine } from '../native/schema.ts'
 
 export { createUpdatedTrigger } from './build/columns.ts'
 
-/** Turn a list of JSON Schemas into tables, views and triggers, with the tables ordered so each comes after the ones it references. */
-export const buildSchema =
+/** Turn a list of JSON Schemas into tables, views and triggers with the TypeScript engine, the tables ordered so each comes after the ones it references. */
+export const buildSchemaTs =
   (base: LoadedSchema[]): BuiltSchema => {
     for (const entry of base) {
       if (entry.schema['x-view'] !== undefined
@@ -121,5 +122,16 @@ export const buildSchema =
       , views: { ...generated, ...authored.views }
       })
   }
+
+/**
+ * Build tables and views from loaded schemas, with the engine `SRS_IMPL_SCHEMA`
+ * names (TypeScript by default, or Rust).
+ *
+ * @param base - The loaded schemas.
+ * @returns The built tables, views and triggers.
+ */
+export const buildSchema =
+  (base: LoadedSchema[]): BuiltSchema =>
+    schemaEngine === 'rust' ? rustBuildSchema(base) : buildSchemaTs(base)
 
 export type { JSONSchema }

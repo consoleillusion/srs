@@ -5,6 +5,7 @@ import { buildSchema } from './build-schema.ts'
 import { loadSchemas } from './load-schemas.ts'
 import { BREAKPOINT, databaseObjects, planMigration, stateOf, type ObjectState } from './migration-plan.ts'
 import type { LoadedSchema } from './schema-types.ts'
+import { rustMigration, schemaEngine } from '../native/schema.ts'
 
 const STATE_FILE = 'schema-state.json'
 
@@ -18,8 +19,11 @@ export const generateMigrations =
     const built = buildSchema(loaded)
     const statePath = join(migrationsDir, STATE_FILE)
     const recorded = await readState(statePath)
-    const wanted = databaseObjects(built)
-    const statements = planMigration(wanted, recorded).map(x => x.replace(/;\s*$/, ''))
+    const planned =
+      schemaEngine === 'rust'
+        ? rustMigration(built, recorded)
+        : (wanted => ({ statements: planMigration(wanted, recorded), state: stateOf(wanted) }))(databaseObjects(built))
+    const statements = planned.statements.map(x => x.replace(/;\s*$/, ''))
 
     if (statements.length === 0) {
       console.log('No schema changes.')
@@ -33,7 +37,7 @@ export const generateMigrations =
     await writeFile(
       join(migrationsDir, migration, 'migration.sql')
       , statements.join(`;\n${BREAKPOINT}\n`) + ';\n')
-    await writeFile(statePath, JSON.stringify(stateOf(wanted), null, 2) + '\n')
+    await writeFile(statePath, JSON.stringify(planned.state, null, 2) + '\n')
 
     console.log(`Migration ${migration}: ${statements.length} statement(s).`)
     return { migration, built }

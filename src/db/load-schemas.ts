@@ -4,6 +4,7 @@ import { extname, join, relative, resolve, sep } from 'node:path'
 import $RefParser from '@apidevtools/json-schema-ref-parser'
 import { parseAllDocuments } from 'yaml'
 import { checkSchema } from './meta-schema.ts'
+import { rustLoadSchemas, schemaEngine } from '../native/schema.ts'
 import { isSchemaObject, type LoadedSchema } from './schema-types.ts'
 
 const packageRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)))
@@ -93,8 +94,8 @@ const loadFromFile =
     }))
   }
 
-/** Load the built-in system schemas plus every schema in the given folders or files. */
-export const loadSchemas =
+/** Load the built-in system schemas plus every schema in the given folders or files, with the TypeScript engine. */
+export const loadSchemasTs =
   async (options?: { schemaDir?: string | string[] }): Promise<LoadedSchema[]> => {
     const schemaDir = options?.schemaDir ?? process.env.SCHEMA_DIR ?? schemaRoot
     const targets = [schemaDir].flat().map(x => resolve(x))
@@ -106,4 +107,19 @@ export const loadSchemas =
         Number(b.schema['x-system'] === true) - Number(a.schema['x-system'] === true)
         || a.schema.title.localeCompare(b.schema.title)
         || a.importPath.localeCompare(b.importPath))
+  }
+
+/**
+ * Load every schema, with the engine `SRS_IMPL_SCHEMA` names (TypeScript by
+ * default, or Rust); the TypeScript engine is `loadSchemasTs`.
+ *
+ * @param options - Where to load from; defaults to `SCHEMA_DIR`, then the bundled schemas.
+ * @returns The loaded schemas, system schemas first.
+ */
+export const loadSchemas =
+  async (options?: { schemaDir?: string | string[] }): Promise<LoadedSchema[]> => {
+    if (schemaEngine !== 'rust') return loadSchemasTs(options)
+    const schemaDir = options?.schemaDir ?? process.env.SCHEMA_DIR ?? schemaRoot
+    const targets = [schemaDir].flat().map(x => resolve(x))
+    return rustLoadSchemas({ targets, systemRoot, packageRoot, cwd: process.cwd() })
   }

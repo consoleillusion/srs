@@ -159,8 +159,8 @@ of v0.7 is the reference every Rust piece is checked against.
 | --- | --- | --- | --- |
 | v0.8.0 | Native-module proof of concept | A `napi-rs` module (`crates/srs-native`) loads in Bun on Linux, macOS and Windows and is built in CI. If Bun's Node-API support is insufficient, this is recorded and the plan is revisited before v0.8.1. | Next |
 | v0.8.1 | `srs-protocol` | Passes the protocol suite natively and as WebAssembly; `SRS_IMPL_PROTOCOL=rust` passes all tests. | Later |
-| v0.8.2 | `srs-schema` | Passes the schema engine suite; `SRS_IMPL_SCHEMA=rust`. | Next |
-| v0.8.3 | `srs-query` | Passes the query suite; `SRS_IMPL_QUERY=rust`. | Later |
+| v0.8.2 | `srs-schema` | Passes the schema engine suite; `SRS_IMPL_SCHEMA=rust`. | Done |
+| v0.8.3 | `srs-query` | Passes the query suite; `SRS_IMPL_QUERY=rust`. | Next |
 | v0.8.4 | Access decisions | Passes the access suite; `SRS_IMPL_ACCESS=rust`. | Later |
 | v0.8.5 | `srs-store` | Rust owns the database, the embedded file and a remote Turso database chosen by `SRS_DATABASE_URL` and `SRS_DATABASE_TOKEN` as the TypeScript server does (v0.6.2); all suites pass on both. | Later |
 | v0.8.6 | `srs-server` | The Rust binary passes the HTTP suite with no Bun process; released as a static binary. | Later |

@@ -6,6 +6,15 @@ done-when condition. Versions follow semantic versioning; from v1.0.0 a
 breaking change to the HTTP API, the protocol or the schema keywords needs a
 new major version.
 
+## v0.8.2: srs-schema
+
+The schema engine in Rust (`crates/srs-schema`): loading schema files (JSON,
+YAML, `$ref`), the meta-schema check, share and join tables, tables, views,
+authored views and migration plans. It passes the schema conformance suite.
+With `SRS_IMPL_SCHEMA=rust`, `loadSchemas`, `buildSchema` and migration
+generation use it through the native module and every test passes; the
+default stays `ts`.
+
 ## v0.8.1: srs-protocol
 
 The wire protocol in Rust (`crates/srs-protocol`): encodings, certificates,

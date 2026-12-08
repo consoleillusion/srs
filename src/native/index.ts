@@ -54,6 +54,9 @@ export type NativeModule =
   , signingMessage:
       (method: string, path: string, sessionId: string, timestamp: string, nonce: string, body: Uint8Array) => Bytes
   , ReplayWindow: new () => { fresh: (n: bigint) => boolean, accept: (n: bigint) => void }
+  , schemaLoad: (args: string) => string
+  , schemaBuild: (loaded: string) => string
+  , schemaMigration: (built: string, recorded: string) => string
   }
 
 /** The file name of the module built for a platform and architecture. */

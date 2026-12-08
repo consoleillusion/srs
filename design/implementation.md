@@ -131,8 +131,10 @@ default.
 `src/native/protocol.ts` reads `SRS_IMPL_PROTOCOL` and hands the server its
 protocol functions from TypeScript or from Rust, with the same shapes and
 error codes; server code imports protocol functions from there, and the
-browser client keeps importing `src/protocol/`. Later pieces get a module of
-their own the same way.
+browser client keeps importing `src/protocol/`. The schema engine's entry
+points (`loadSchemas`, `buildSchema` and migration generation) read
+`SRS_IMPL_SCHEMA` themselves and call `src/native/schema.ts`, which passes
+JSON both ways. Later pieces follow one of the two patterns.
 
 Pieces are replaced in this order. Each is mostly pure logic with a narrow
 interface, so each can be swapped without touching the others.

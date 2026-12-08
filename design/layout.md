@@ -46,6 +46,7 @@ crates/            Rust crates (v0.8)
   srs-native/      the Node-API module Bun loads during the replacement
   srs-protocol/    the wire protocol; tests/conformance.rs runs conformance/protocol/
   srs-protocol-wasm/ the protocol as WebAssembly (bun run build:wasm)
+  srs-schema/      the schema engine; tests/conformance.rs runs conformance/schema/
 Cargo.toml         the Rust workspace
 .github/workflows/ CI
 Containerfile      container image (Podman or Docker)

@@ -44,6 +44,10 @@ Used from series v0.8 ([Implementation plan](#implementation)).
 | `ed25519-dalek` | Signatures, verified strictly. |
 | `hkdf`, `sha2` | RustCrypto key derivation and hashing; `chacha20poly1305` also gives XChaCha20-Poly1305 for the wrapped identity key. |
 | `zeroize` | Wipes secrets from memory after use. |
+| `serde_json` (key order kept), `indexmap` | The schema engine's JSON, in the same key order as JavaScript objects. |
+| `yaml-rust2` | YAML schema files. |
+| `icu_collator` | Sorting names exactly as JavaScript's `localeCompare` does, so tables, views and joins come out in the same order. |
+| `ryu-js`, `chrono` | Numbers printed and dates read as JavaScript prints and reads them. |
 | `axum` on `hyper` | HTTP, when Rust takes over the socket. |
 | `sqlx` or `sea-query` | Database access and SQL building for several dialects (v1.1). To be chosen in v1.1.0. |
 | Turso's Rust crate | SQLite-compatible storage, matching the TypeScript side. To be confirmed in v0.8.5. |

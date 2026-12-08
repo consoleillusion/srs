@@ -1,6 +1,6 @@
 {
   "name": "srs",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "description": "JSON Schema in, JSON:API server out (Bun, Hono, Turso/SQLite)",
   "repository": {
     "type": "git",

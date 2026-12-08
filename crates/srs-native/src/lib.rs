@@ -449,3 +449,55 @@ impl ReplayWindow {
         Ok(())
     }
 }
+
+/// Where `schemaLoad` reads schemas from.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LoadArgs {
+    targets: Vec<String>,
+    system_root: String,
+    package_root: String,
+    cwd: String,
+}
+
+fn json_error(error: serde_json::Error) -> napi::Error {
+    napi::Error::from_reason(format!("invalid input: {error}"))
+}
+
+/// Load schema files (`loadSchemas`); arguments and result are JSON text.
+#[napi]
+pub fn schema_load(args: String) -> napi::Result<String> {
+    let args: LoadArgs = serde_json::from_str(&args).map_err(json_error)?;
+    let loaded = srs_schema::load_schemas(&srs_schema::LoadOptions {
+        targets: args.targets.into_iter().map(Into::into).collect(),
+        system_root: args.system_root.into(),
+        package_root: args.package_root.into(),
+        cwd: args.cwd.into(),
+    })
+    .map_err(napi::Error::from_reason)?;
+    serde_json::to_string(&loaded).map_err(json_error)
+}
+
+/// Build loaded schemas (`buildSchema`); argument and result are JSON text.
+#[napi]
+pub fn schema_build(loaded: String) -> napi::Result<String> {
+    let loaded: Vec<srs_schema::types::LoadedSchema> =
+        serde_json::from_str(&loaded).map_err(json_error)?;
+    let built = srs_schema::build_schema(&loaded).map_err(napi::Error::from_reason)?;
+    serde_json::to_string(&built).map_err(json_error)
+}
+
+/// The migration from a recorded state to a built schema: JSON text of
+/// `{ statements, state }`.
+#[napi]
+pub fn schema_migration(built: String, recorded: String) -> napi::Result<String> {
+    let built: srs_schema::types::BuiltSchema = serde_json::from_str(&built).map_err(json_error)?;
+    let recorded: srs_schema::migration::ObjectState =
+        serde_json::from_str(&recorded).map_err(json_error)?;
+    let wanted = srs_schema::database_objects(&built);
+    let statements =
+        srs_schema::plan_migration(&wanted, &recorded).map_err(napi::Error::from_reason)?;
+    let state = srs_schema::state_of(&wanted);
+    serde_json::to_string(&serde_json::json!({ "statements": statements, "state": state }))
+        .map_err(json_error)
+}
