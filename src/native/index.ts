@@ -28,6 +28,13 @@ export type NativeRegistry =
   , quickRead: (viewer: string, resourceType: string, row: string) => number
   }
 
+/** A database opened through Rust: one statement at a time. */
+export type NativeStore =
+  { query: (sql: string, params: unknown[]) => Promise<{ columns: string[], rows: unknown[][], changes: number, lastInsertRowid: number }>
+  , exec: (sql: string) => Promise<void>
+  , close: () => Promise<void>
+  }
+
 /** What the native module exports; see `crates/srs-native/src/lib.rs`. */
 export type NativeModule =
   { version: () => string
@@ -72,6 +79,8 @@ export type NativeModule =
   , schemaMigration: (built: string, recorded: string) => string
   , NativeRegistry: new (built: string) => NativeRegistry
   , isoTime: (text: string) => number
+  , openEmbeddedStore: (path: string) => Promise<NativeStore>
+  , openRemoteStore: (url: string, token: string | null) => NativeStore
   }
 
 /** The file name of the module built for a platform and architecture. */

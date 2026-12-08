@@ -162,8 +162,8 @@ of v0.7 is the reference every Rust piece is checked against.
 | v0.8.2 | `srs-schema` | Passes the schema engine suite; `SRS_IMPL_SCHEMA=rust`. | Done |
 | v0.8.3 | `srs-query` | Passes the query suite; `SRS_IMPL_QUERY=rust`. | Done |
 | v0.8.4 | Access decisions | Passes the access suite; `SRS_IMPL_ACCESS=rust`. | Done |
-| v0.8.5 | `srs-store` | Rust owns the database, the embedded file and a remote Turso database chosen by `SRS_DATABASE_URL` and `SRS_DATABASE_TOKEN` as the TypeScript server does (v0.6.2); all suites pass on both. | Next |
-| v0.8.6 | `srs-server` | The Rust binary passes the HTTP suite with no Bun process; released as a static binary. | Later |
+| v0.8.5 | `srs-store` | Rust owns the database, the embedded file and a remote Turso database chosen by `SRS_DATABASE_URL` and `SRS_DATABASE_TOKEN` as the TypeScript server does (v0.6.2); all suites pass on both. | Done |
+| v0.8.6 | `srs-server` | The Rust binary passes the HTTP suite with no Bun process; released as a static binary. | Next |
 
 ## v0.9 — Thirty days of Rust in production
 

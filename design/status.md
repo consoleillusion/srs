@@ -44,6 +44,13 @@ Status: **Implemented** — kept current with every change.
   `SRS_IMPL_ACCESS=rust` every test passes. `spec/native-query.test.ts`
   compares both engines on generated queries for every resource of every
   schema set, every viewer kind, and dates in three time zones.
+- Storage in Rust (`crates/srs-store`): the embedded database on the same
+  Turso engine and version as the TypeScript driver, and a remote Turso
+  database over Turso's HTTP protocol. With `SRS_IMPL_STORE=rust` the server
+  reaches the database only through the native module; every test passes, and
+  the conformance suites pass over the network against the local Turso
+  stand-in (`bun run test:remote --stub`). CI runs them against Turso Cloud
+  too.
 
 ## Specified, not built
 

@@ -6,6 +6,15 @@ done-when condition. Versions follow semantic versioning; from v1.0.0 a
 breaking change to the HTTP API, the protocol or the schema keywords needs a
 new major version.
 
+## v0.8.5: srs-store
+
+Storage in Rust (`crates/srs-store`): the embedded database on the `turso`
+crate, the same engine and version the JavaScript driver wraps, and a remote
+Turso database over Turso's HTTP protocol. With `SRS_IMPL_STORE=rust`,
+`openDatabase` and `openRemote` go through the native module, so the server
+reaches the database only through Rust; every test passes, and so do the
+conformance suites over the network against the local Turso stand-in.
+
 ## v0.8.4: Access decisions
 
 The access conditions in Rust (`crates/srs-query`): owner, visibility, share,

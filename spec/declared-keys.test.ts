@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test'
-import { connect } from '@tursodatabase/database'
+import { openDatabase } from '../src/db/open.ts'
 import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -27,7 +27,7 @@ const server =
     const migrations = await mkdtemp(join(tmpdir(), 'srs-keys-'))
     scratch.push(migrations)
     await generateMigrations(migrations, loaded)
-    const connection = await connect(':memory:', { experimental: ['views', 'custom_types', 'encryption', 'vacuum'] })
+    const connection = await openDatabase(':memory:')
     await connection.exec('PRAGMA foreign_keys = ON')
     await applyMigrations(connection, migrations)
     const app = createApp({ built: buildSchema(loaded), db: createRowDatabase(connection), opaqueServerSetup, requireSession: true })

@@ -41,8 +41,15 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
+      - uses: dtolnay/rust-toolchain@stable
       - run: bun install --frozen-lockfile
       - run: bun run test:remote --stub
+      # The same suites with Rust owning the database (roadmap v0.8.5).
+      - run: bun run build:native
+      - run: bun run test:remote --stub
+        env:
+          SRS_IMPL_STORE: rust
+          SRS_NATIVE_REQUIRED: '1'
 
   # The suites against the scratch Turso database (roadmap v0.7.0). Runs on main and on tags, one run at a
   # time, since every case empties the same database. Needs the repository secrets SRS_TEST_DATABASE_URL and
@@ -64,6 +71,14 @@ jobs:
         env:
           SRS_TEST_DATABASE_URL: ${{ secrets.SRS_TEST_DATABASE_URL }}
           SRS_TEST_DATABASE_TOKEN: ${{ secrets.SRS_TEST_DATABASE_TOKEN }}
+      - uses: dtolnay/rust-toolchain@stable
+      - run: bun run build:native
+      - run: bun run test:remote
+        env:
+          SRS_TEST_DATABASE_URL: ${{ secrets.SRS_TEST_DATABASE_URL }}
+          SRS_TEST_DATABASE_TOKEN: ${{ secrets.SRS_TEST_DATABASE_TOKEN }}
+          SRS_IMPL_STORE: rust
+          SRS_NATIVE_REQUIRED: '1'
 
   # The package as a project installs it, used from an empty folder.
   package:
@@ -120,6 +135,7 @@ jobs:
           SRS_IMPL_SCHEMA: rust
           SRS_IMPL_QUERY: rust
           SRS_IMPL_ACCESS: rust
+          SRS_IMPL_STORE: rust
           SRS_NATIVE_REQUIRED: '1'
 
   # The protocol as WebAssembly passes every protocol case (roadmap v0.8.1).

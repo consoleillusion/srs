@@ -183,7 +183,10 @@ module loads in Bun and in Node.
 `SRS_IMPL_PROTOCOL=rust bun run test` runs every test with the server on the
 Rust protocol, and `SRS_IMPL_SCHEMA=rust bun run test` with the Rust schema
 engine, `SRS_IMPL_QUERY=rust` and `SRS_IMPL_ACCESS=rust` with the Rust query
-compiler and access decisions; any of them can be set together.
+compiler and access decisions, `SRS_IMPL_STORE=rust` with Rust owning the
+database; any of them can be set together, and
+`SRS_IMPL_STORE=rust bun run test:remote --stub` runs the conformance suites
+through the Rust remote client.
 `spec/native-schema.test.ts` and `spec/native-query.test.ts` compare the two
 implementations.
 

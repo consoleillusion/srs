@@ -217,6 +217,9 @@ defaults.
 | `SRS_IMPL_ACCESS` |  |  |
 | `ts` |  |  |
 | `rust` writes the access conditions (owner, visibility, share, role and inheritance) and the role checks in Rust. Needs the native module |  |  |
+| `SRS_IMPL_STORE` |  |  |
+| `ts` |  |  |
+| `rust` opens the embedded file (`DB_PATH`) and connects to a remote Turso database (`SRS_DATABASE_URL`) through Rust, so the server reaches the database only through the native module |  |  |
 | `SRS_IMPL_PROTOCOL` |  |  |
 | `ts` |  |  |
 | `rust` runs the protocol (Noise handshake, envelopes, replay window, account messages and signatures) in Rust through the native module, which must be built with `bun run build:native`; the server does not start without it |  |  |

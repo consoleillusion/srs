@@ -726,3 +726,147 @@ impl NativeRegistry {
 pub fn iso_time(text: String) -> f64 {
     srs_schema::js::date_parse(&text).map_or(f64::NAN, |x| x as f64)
 }
+
+enum Backend {
+    Embedded(srs_store::embedded::Embedded),
+    Remote(srs_store::remote::Remote),
+}
+
+/// A database opened through Rust (`crates/srs-store`): the embedded Turso
+/// file, or a remote Turso database. One statement runs at a time.
+#[napi]
+pub struct NativeStore {
+    backend: std::sync::Arc<Backend>,
+}
+
+/// A value as a statement gives it: null, a number, text or bytes.
+pub type StoreValue =
+    napi::bindgen_prelude::Either4<napi::bindgen_prelude::Null, f64, String, Buffer>;
+
+/// A parameter: null, a number, a big integer, text or bytes.
+pub type StoreParam =
+    napi::bindgen_prelude::Either5<napi::bindgen_prelude::Null, f64, BigInt, String, Buffer>;
+
+/// What a statement gave back.
+#[napi(object)]
+pub struct StoreOutcome {
+    pub columns: Vec<String>,
+    pub rows: Vec<Vec<StoreValue>>,
+    pub changes: f64,
+    pub last_insert_rowid: f64,
+}
+
+fn store_error(error: srs_store::StoreError) -> napi::Error {
+    napi::Error::from_reason(error.message)
+}
+
+/// Parameters as the engine binds them. `safe_integers_only` is the remote
+/// rule: only safe integers bind as integers; the embedded rule takes every
+/// whole number that fits.
+fn bind(params: Vec<StoreParam>, safe_integers_only: bool) -> Vec<srs_store::Value> {
+    use napi::bindgen_prelude::Either5;
+    params
+        .into_iter()
+        .map(|param| match param {
+            Either5::A(_) => srs_store::Value::Null,
+            Either5::B(n) => {
+                let limit = if safe_integers_only {
+                    9_007_199_254_740_991.0
+                } else {
+                    9.223_372_036_854_775e18
+                };
+                if n.fract() == 0.0 && n.abs() <= limit {
+                    srs_store::Value::Integer(n as i64)
+                } else {
+                    srs_store::Value::Real(n)
+                }
+            }
+            Either5::C(big) => srs_store::Value::Integer(big.get_i64().0),
+            Either5::D(text) => srs_store::Value::Text(text),
+            Either5::E(bytes) => srs_store::Value::Blob(bytes.to_vec()),
+        })
+        .collect()
+}
+
+fn outcome(result: srs_store::Outcome) -> StoreOutcome {
+    use napi::bindgen_prelude::Either4;
+    StoreOutcome {
+        columns: result.columns,
+        rows: result
+            .rows
+            .into_iter()
+            .map(|row| {
+                row.into_iter()
+                    .map(|value| match value {
+                        srs_store::Value::Null => Either4::A(napi::bindgen_prelude::Null),
+                        srs_store::Value::Integer(i) => Either4::B(i as f64),
+                        srs_store::Value::Real(f) => Either4::B(f),
+                        srs_store::Value::Text(s) => Either4::C(s),
+                        srs_store::Value::Blob(b) => Either4::D(b.into()),
+                    })
+                    .collect()
+            })
+            .collect(),
+        changes: result.changes as f64,
+        last_insert_rowid: result.last_insert_rowid as f64,
+    }
+}
+
+/// Open the embedded database file at `path`.
+#[napi]
+pub async fn open_embedded_store(path: String) -> napi::Result<NativeStore> {
+    let embedded = srs_store::embedded::Embedded::open(&path)
+        .await
+        .map_err(store_error)?;
+    Ok(NativeStore {
+        backend: std::sync::Arc::new(Backend::Embedded(embedded)),
+    })
+}
+
+/// A connection to a remote Turso database.
+#[napi]
+pub fn open_remote_store(url: String, token: Option<String>) -> NativeStore {
+    NativeStore {
+        backend: std::sync::Arc::new(Backend::Remote(srs_store::remote::Remote::new(&url, token))),
+    }
+}
+
+#[napi]
+impl NativeStore {
+    /// Run one statement, reading every row it gives.
+    #[napi]
+    pub async fn query(&self, sql: String, params: Vec<StoreParam>) -> napi::Result<StoreOutcome> {
+        let backend = self.backend.clone();
+        match backend.as_ref() {
+            Backend::Embedded(db) => db.query(&sql, bind(params, false)).await,
+            Backend::Remote(db) => db.query(&sql, bind(params, true)).await,
+        }
+        .map(outcome)
+        .map_err(store_error)
+    }
+
+    /// Run SQL that may hold several statements.
+    #[napi]
+    pub async fn exec(&self, sql: String) -> napi::Result<()> {
+        let backend = self.backend.clone();
+        match backend.as_ref() {
+            Backend::Embedded(db) => db.exec(&sql).await,
+            Backend::Remote(db) => db.exec(&sql).await,
+        }
+        .map_err(store_error)
+    }
+
+    /// Close the connection.
+    #[napi]
+    pub async fn close(&self) -> napi::Result<()> {
+        let backend = self.backend.clone();
+        match backend.as_ref() {
+            Backend::Embedded(db) => {
+                db.close().await;
+                Ok(())
+            }
+            Backend::Remote(db) => db.close().await,
+        }
+        .map_err(store_error)
+    }
+}

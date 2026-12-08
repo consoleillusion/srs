@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test'
-import { connect } from '@tursodatabase/database'
+import { openDatabase } from '../src/db/open.ts'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -24,7 +24,7 @@ describe('properties without a type', () => {
     const log = console.log
     console.log = () => {}
     try { await generateMigrations(migrations, loaded) } finally { console.log = log }
-    const connection = await connect(':memory:', { experimental: ['views', 'custom_types', 'encryption', 'vacuum'] })
+    const connection = await openDatabase(':memory:')
     await connection.exec('PRAGMA foreign_keys = ON')
     await applyMigrations(connection, migrations)
     const app = createApp({ built: buildSchema(loaded), db: createRowDatabase(connection), opaqueServerSetup, requireSession: true })

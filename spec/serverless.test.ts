@@ -29,15 +29,20 @@ const send = (sql: string) => {
   }
   sent.push(sql)
 }
-mock.module('@tursodatabase/serverless', () => ({
-  connect: () => (
+const fakeConnection =
+  () => (
     { all: async (sql: string, ...params: unknown[]) => { send(sql); return (await statement(sql)).all(...params) }
     , get: async (sql: string, ...params: unknown[]) => { send(sql); return (await statement(sql)).get(...params) }
     , run: async (sql: string, ...params: unknown[]) => { send(sql); return (await statement(sql)).run(...params) }
     , exec: async (sql: string) => { send(sql); return local.exec(sql) }
     , close: async () => {}
     })
-}))
+mock.module('@tursodatabase/serverless', () => ({ connect: fakeConnection }))
+// With SRS_IMPL_STORE=rust remote connections come from Rust; the same fake stands in for them, so this
+// test checks SRS's own retries and transactions either way. The Rust client itself is checked against
+// the stand-in server by `bun run test:remote --stub`.
+const store = await import('../src/native/store.ts')
+mock.module('../src/native/store.ts', () => ({ ...store, openNativeRemote: fakeConnection }))
 
 const { applyMigrations } = await import('../src/db/migrate.ts')
 const { migrationConnection, openRemote, remoteSettings } = await import('../src/db/remote.ts')

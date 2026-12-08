@@ -1,5 +1,5 @@
 import * as opaque from '@serenity-kit/opaque'
-import { connect } from '@tursodatabase/database'
+import { openDatabase } from '../../src/db/open.ts'
 import type { Hono } from 'hono'
 import { buildSchema } from '../../src/db/build-schema.ts'
 import { loadSchemas } from '../../src/db/load-schemas.ts'
@@ -17,11 +17,7 @@ export const opaqueServerSetup =
 
 export const createTestServer =
   async (options: { auth?: boolean, session?: boolean, admins?: string[] } = {}) => {
-    const connection =
-      await connect(
-        ':memory:'
-        , { experimental: ['views', 'custom_types', 'encryption', 'vacuum'] })
-    await connection.exec('PRAGMA foreign_keys = ON')
+    const connection = await openDatabase(':memory:')
     await applyMigrations(connection)
 
     const db = createRowDatabase(connection)

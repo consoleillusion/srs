@@ -50,7 +50,8 @@ Used from series v0.8 ([Implementation plan](#implementation)).
 | `ryu-js`, `chrono` | Numbers printed as JavaScript prints them, and ISO 8601 times read by the rule both servers share (D070). |
 | `axum` on `hyper` | HTTP, when Rust takes over the socket. |
 | `sqlx` or `sea-query` | Database access and SQL building for several dialects (v1.1). To be chosen in v1.1.0. |
-| Turso's Rust crate | SQLite-compatible storage, matching the TypeScript side. To be confirmed in v0.8.5. |
+| `turso` | The embedded database: the same engine, at the same version, that `@tursodatabase/database` wraps. |
+| `reqwest`, `tokio` | The remote Turso database over Turso's HTTP protocol, as `@tursodatabase/serverless` speaks it. |
 
 ## Library policy
 

@@ -48,6 +48,7 @@ crates/            Rust crates (v0.8)
   srs-protocol-wasm/ the protocol as WebAssembly (bun run build:wasm)
   srs-schema/      the schema engine; tests/conformance.rs runs conformance/schema/
   srs-query/       queries and access; tests/conformance.rs runs conformance/query/ and access/
+  srs-store/       the embedded and remote databases
 Cargo.toml         the Rust workspace
 .github/workflows/ CI
 Containerfile      container image (Podman or Docker)

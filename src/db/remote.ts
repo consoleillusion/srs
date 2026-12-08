@@ -12,6 +12,7 @@
  */
 import { connect, type Connection } from '@tursodatabase/serverless'
 import type { Row, RowDatabase, RunResult } from '../server/database.ts'
+import { openNativeRemote, storeEngine } from '../native/store.ts'
 
 /** Where the remote database is, from the environment, or undefined for the embedded file. */
 export const remoteSettings =
@@ -32,7 +33,10 @@ export type RemoteSettings = NonNullable<ReturnType<typeof remoteSettings>>
  * @param settings - URL and token.
  */
 export const openRemote =
-  (settings: RemoteSettings): Connection => connect({ url: settings.url, authToken: settings.authToken })
+  (settings: RemoteSettings): Connection =>
+    storeEngine === 'rust'
+      ? openNativeRemote(settings) as unknown as Connection
+      : connect({ url: settings.url, authToken: settings.authToken })
 
 /**
  * The remote connection in the shape migrations use. Its prepared statements

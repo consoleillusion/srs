@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test'
-import { connect } from '@tursodatabase/database'
+import { openDatabase } from '../src/db/open.ts'
 import { createHash } from 'node:crypto'
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -35,7 +35,7 @@ const imported =
     const loaded = await loadSchemas({ schemaDir: out })
     const migrations = join(dir, 'migrations')
     await generateMigrations(migrations, loaded)
-    const connection = await connect(':memory:', { experimental: ['views', 'custom_types', 'encryption', 'vacuum'] })
+    const connection = await openDatabase(':memory:')
     await connection.exec('PRAGMA foreign_keys = ON')
     await applyMigrations(connection, migrations)
     const db = createRowDatabase(connection)

@@ -11,7 +11,7 @@
  *
  * @module
  */
-import { connect } from '@tursodatabase/database'
+import { openDatabase } from '../../src/db/open.ts'
 import type { MigrationConnection } from '../../src/db/migrate.ts'
 import { createRemoteRowDatabase, migrationConnection, openRemote, type RemoteSettings } from '../../src/db/remote.ts'
 import { createRowDatabase, type RowDatabase } from '../../src/server/database.ts'
@@ -71,8 +71,7 @@ export const caseDatabase =
       const connection = openRemote(scratchSettings)
       return { migrations: migrationConnection(connection), rows: createRemoteRowDatabase(scratchSettings), close: () => connection.close().catch(() => undefined) }
     }
-    const connection = await connect(':memory:', { experimental: ['views', 'custom_types', 'encryption', 'vacuum'] })
-    await connection.exec('PRAGMA foreign_keys = ON')
+    const connection = await openDatabase(':memory:')
     return { migrations: connection, rows: createRowDatabase(connection), close: async () => connection.close() }
   }
 

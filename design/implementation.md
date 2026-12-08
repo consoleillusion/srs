@@ -137,8 +137,10 @@ points (`loadSchemas`, `buildSchema` and migration generation) read
 JSON both ways. The query compiler and access decisions are one crate,
 `srs-query`, with two settings, `SRS_IMPL_QUERY` and `SRS_IMPL_ACCESS`:
 `buildRegistry` gives each registry a Rust twin when either is `rust`, and the
-functions in `src/server/query.ts`, `read.ts` and `scope.ts` call it. Later
-pieces follow one of these patterns.
+functions in `src/server/query.ts`, `read.ts` and `scope.ts` call it.
+Storage switches where SRS opens databases: with `SRS_IMPL_STORE=rust`,
+`openDatabase` and `openRemote` return objects from `src/native/store.ts` with
+the shapes the JavaScript drivers give, so the code above them is unchanged.
 
 Pieces are replaced in this order. Each is mostly pure logic with a narrow
 interface, so each can be swapped without touching the others.
