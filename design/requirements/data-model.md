@@ -25,15 +25,9 @@ catalog.
 
 | **Column** | **Type** | **Rules** |
 | --- | --- | --- |
-| `id` |  |  |
-| `blob` primary key |  |  |
-| Defaults to `uuid7()`; exposed as a canonical UUID string |  |  |
-| `updated_at` |  |  |
-| `integer` timestamp |  |  |
-| Defaults to the current time; refreshed by a trigger |  |  |
-| `owner` |  |  |
-| `blob`, nullable |  |  |
-| Foreign key to `user.id`, indexed, `ON DELETE SET NULL` |  |  |
+| `id` | `blob` primary key | Defaults to `uuid7()`; exposed as a canonical UUID string |
+| `updated_at` | `integer` timestamp | Defaults to the current time; refreshed by a trigger |
+| `owner` | `blob`, nullable | Foreign key to `user.id`, indexed, `ON DELETE SET NULL` |
 
 ## Requirements: default columns
 
@@ -85,18 +79,10 @@ The system schemas are always loaded, also when the application schemas change.
 
 | **Column** | **Type** | **Notes** |
 | --- | --- | --- |
-| `username` |  |  |
-| text |  |  |
-| Unique, 1–100 characters |  |  |
-| `email` |  |  |
-| text |  |  |
-| Optional, freeform, up to 255 characters (not used for registration, not unique, not verified) |  |  |
-| `display_name` |  |  |
-| text |  |  |
-| Optional, up to 100 characters |  |  |
-| `owner` |  |  |
-| blob |  |  |
-| Injected self-reference to `user.id` |  |  |
+| `username` | text | Unique, 1–100 characters |
+| `email` | text | Optional, freeform, up to 255 characters (not used for registration, not unique, not verified) |
+| `display_name` | text | Optional, up to 100 characters |
+| `owner` | blob | Injected self-reference to `user.id` |
 
 Relations:
 
@@ -108,12 +94,8 @@ Relations:
 
 | **Column** | **Type** | **Notes** |
 | --- | --- | --- |
-| `name` |  |  |
-| text |  |  |
-| Unique, 1–100 characters |  |  |
-| `description` |  |  |
-| text |  |  |
-| Optional, up to 500 characters |  |  |
+| `name` | text | Unique, 1–100 characters |
+| `description` | text | Optional, up to 500 characters |
 
 ### `key`
 
@@ -123,36 +105,16 @@ Columns:
 
 | **Column** | **Type** | **Meaning** |
 | --- | --- | --- |
-| `id` |  |  |
-| blob |  |  |
-| Key row UUID |  |  |
-| `updated_at` |  |  |
-| integer |  |  |
-| Last update timestamp |  |  |
-| `owner` |  |  |
-| blob |  |  |
-| Owning user, when known |  |  |
-| `type` |  |  |
-| text |  |  |
-| `jwk`, `opaque_registration`, `opaque_login_state`, or `session` |  |  |
-| `jwk` |  |  |
-| text JSON |  |  |
-| Server-side JWK or client public JWK, depending on type |  |  |
-| `client_jwk` |  |  |
-| text JSON |  |  |
-| Client public JWK for login and session rows |  |  |
-| `material` |  |  |
-| text |  |  |
-| OPAQUE registration record, login state, or session key |  |  |
-| `expires_at` |  |  |
-| integer |  |  |
-| Expiry for temporary state |  |  |
-| `consumed_at` |  |  |
-| integer |  |  |
-| When one-time state was consumed |  |  |
-| `user_id` |  |  |
-| blob |  |  |
-| Foreign key to `user.id` |  |  |
+| `id` | blob | Key row UUID |
+| `updated_at` | integer | Last update timestamp |
+| `owner` | blob | Owning user, when known |
+| `type` | text | `jwk`, `opaque_registration`, `opaque_login_state`, or `session` |
+| `jwk` | text JSON | Server-side JWK or client public JWK, depending on type |
+| `client_jwk` | text JSON | Client public JWK for login and session rows |
+| `material` | text | OPAQUE registration record, login state, or session key |
+| `expires_at` | integer | Expiry for temporary state |
+| `consumed_at` | integer | When one-time state was consumed |
+| `user_id` | blob | Foreign key to `user.id` |
 
 Relations:
 
@@ -162,68 +124,34 @@ Relations:
 
 | **Type** | **Lifetime** | **`material`** | **`jwk`** | **`client_jwk`** |
 | --- | --- | --- | --- | --- |
-| `opaque_registration` (pending) |  |  |  |  |
-| 10 minutes |  |  |  |  |
-| Pending user metadata JSON |  |  |  |  |
-| Client public JWK |  |  |  |  |
-| — |  |  |  |  |
-| `opaque_registration` (finished) |  |  |  |  |
-| Permanent record |  |  |  |  |
-| OPAQUE registration record |  |  |  |  |
-| Client public JWK |  |  |  |  |
-| — |  |  |  |  |
-| `opaque_login_state` |  |  |  |  |
-| 10 minutes |  |  |  |  |
-| OPAQUE `serverLoginState` |  |  |  |  |
-| Server private JWK |  |  |  |  |
-| Client public JWK |  |  |  |  |
-| `session` |  |  |  |  |
-| 24 hours |  |  |  |  |
-| Raw OPAQUE `sessionKey` |  |  |  |  |
-| Server private JWK |  |  |  |  |
-| Client public JWK |  |  |  |  |
+| `opaque_registration` (pending) | 10 minutes | Pending user metadata JSON | Client public JWK | — |
+| `opaque_registration` (finished) | Permanent record | OPAQUE registration record | Client public JWK | — |
+| `opaque_login_state` | 10 minutes | OPAQUE `serverLoginState` | Server private JWK | Client public JWK |
+| `session` | 24 hours | Raw OPAQUE `sessionKey` | Server private JWK | Client public JWK |
 
 ### `schema`
 
 | **Column** | **Type** | **Notes** |
 | --- | --- | --- |
-| `table_name` |  |  |
-| text |  |  |
-| Unique, 1–100 characters |  |  |
-| `jsonschema` |  |  |
-| text JSON |  |  |
-| The stored schema document |  |  |
+| `table_name` | text | Unique, 1–100 characters |
+| `jsonschema` | text JSON | The stored schema document |
 
 ### `user_role`
 
 | **Column** | **Type** | **Notes** |
 | --- | --- | --- |
-| `role` |  |  |
-| text |  |  |
-| Role name as used in `x-access.roles` |  |  |
-| `user_id` |  |  |
-| blob |  |  |
-| Foreign key to `user.id`, required, `ON DELETE CASCADE` |  |  |
+| `role` | text | Role name as used in `x-access.roles` |
+| `user_id` | blob | Foreign key to `user.id`, required, `ON DELETE CASCADE` |
 
 ### `audit_log`
 
 | **Column** | **Type** | **Notes** |
 | --- | --- | --- |
-| `actor` |  |  |
-| blob |  |  |
-| User who performed the action, when signed in |  |  |
-| `action` |  |  |
-| text |  |  |
-| `create`, `update`, `delete`, `login`, or `login_failed` |  |  |
-| `resource` |  |  |
-| text |  |  |
-| Resource type acted on |  |  |
-| `resource_id` |  |  |
-| blob |  |  |
-| Id of the row acted on |  |  |
-| `signature` |  |  |
-| text |  |  |
-| Request signature, when the request was signed |  |  |
+| `actor` | blob | User who performed the action, when signed in |
+| `action` | text | `create`, `update`, `delete`, `login`, or `login_failed` |
+| `resource` | text | Resource type acted on |
+| `resource_id` | blob | Id of the row acted on |
+| `signature` | text | Request signature, when the request was signed |
 
 ### `request_nonce`
 

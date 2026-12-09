@@ -1,42 +1,48 @@
 ---
-style: ste
+style: ears
 summary: >
-  SRS uses OPAQUE for password-authenticated key exchange and Ed25519 JWKs from tweetnacl for authentication keypairs. The application is stateless: every temporary value lives in the hidden `key` table, not in process memory.
+  The requirements for the authentication routes of the bearer transport:
+  the key rows and their lifecycle, registration, login, unknown usernames,
+  key status and deletion, rate limits, lifetimes and purging, keypairs,
+  errors, the environment and the security properties.
 links: [accounts, data-model]
 ---
 
 # Authentication routes
 
-Status: **Implemented** in `src/auth/routes.ts` and `src/auth/service/`,
-checked by `spec/auth-http.test.ts`, `spec/auth-registration.test.ts` and
-`spec/auth-login.test.ts`, and in Rust in `crates/srs-server/src/bearer.rs`,
-checked by `spec/rust-server.test.ts`. These are the bearer transport's routes; the Noise
-transport uses the routes in [Accounts and login](../security/accounts.md) instead.
+Status: **Implemented** in `src/auth/routes.ts` and `src/auth/service/`. The
+tests are `spec/auth-http.test.ts`, `spec/auth-registration.test.ts` and
+`spec/auth-login.test.ts`. The Rust file is `crates/srs-server/src/bearer.rs`,
+and `spec/rust-server.test.ts` checks it. These are the routes of the bearer
+transport. The Noise transport uses the routes in
+[Accounts and login](../security/accounts.md) instead.
 
-SRS uses OPAQUE for password-authenticated key exchange and Ed25519 JWKs
-from tweetnacl for authentication keypairs. The application is stateless: every
-temporary value lives in the hidden `key` table, not in process memory.
+SRS uses OPAQUE for password-authenticated key exchange, and Ed25519 JWKs
+from `@noble/curves` for authentication keypairs. The application is
+stateless: every temporary value lives in the hidden `key` table, not in
+process memory.
 
 There is no `/auth` namespace. Authentication uses `/key`, because the
-persisted state is a key row and the REST paths map directly to that table.
+persisted state is a key row, and the REST paths map directly to that table.
 
-Applications normally use the browser-safe client rather than calling these
-routes directly. See the client API reference (TypeDoc) for `register()`, `login()`, and
+Applications usually use the browser-safe client, not these routes directly.
+The client API reference (TypeDoc) describes `register()`, `login()` and
 session storage.
 
 ## Goals and non-goals
+
 Implemented:
 
 - OPAQUE registration and login;
 - a single `/key` surface for both flows;
-- server-side OPAQUE setup from the environment;
+- the server-side OPAQUE setup from the environment;
 - registration records, login state, and sessions persisted in the key table;
 - one-time consumption of registration and login state;
 - 24-hour sessions with no refresh flow;
 - Ed25519 keypairs generated for every flow;
 - automatic purging of expired rows;
 - per-user and per-client login rate limiting with temporary lockout;
-- request signing with the session’s client key;
+- request signing with the client key of the session;
 - owner-based authorization.
 
 Not implemented yet:
@@ -46,113 +52,89 @@ Not implemented yet:
 - key rotation and revocation APIs.
 
 ## Key row lifecycle
-The `key` table stores four kinds of rows. See
-[Data model](data-model.md) for the columns.
+
+The `key` table stores four kinds of rows. [Data model](data-model.md) gives
+the columns.
 
 ### Pending registration
-Created by `POST /key` with `"type": "opaque_registration"`.
+
+`POST /key` with `"type": "opaque_registration"` creates this row.
 
 | **Field** | **Value** |
 | --- | --- |
-| `type` |  |
-| `opaque_registration` |  |
-| `jwk` |  |
-| Client public JWK |  |
-| `material` |  |
-| Pending username, display name, and future user id |  |
-| `expires_at` |  |
-| Now + 10 minutes |  |
-| `consumed_at` |  |
-| `NULL` |  |
-| `user_id` |  |
-| `NULL` |  |
-| `owner` |  |
-| `NULL` |  |
+| `type` | `opaque_registration` |
+| `jwk` | Client public JWK |
+| `material` | Pending username, display name, and future user id |
+| `expires_at` | Now + 10 minutes |
+| `consumed_at` | `NULL` |
+| `user_id` | `NULL` |
+| `owner` | `NULL` |
 
-The response includes the OPAQUE `registrationResponse` and the server’s
-ephemeral public JWK.
+The response includes the OPAQUE `registrationResponse` and the ephemeral
+public JWK of the server.
 
 ### Finished registration
-The same row after `PATCH /key/:id` with `registrationRecord`.
+
+This is the same row after `PATCH /key/:id` with `registrationRecord`.
 
 | **Field** | **Value** |
 | --- | --- |
-| `type` |  |
-| `opaque_registration` |  |
-| `jwk` |  |
-| Client public JWK |  |
-| `material` |  |
-| OPAQUE registration record |  |
-| `expires_at` |  |
-| `NULL` |  |
-| `consumed_at` |  |
-| Finish time |  |
-| `user_id` |  |
-| New user id |  |
-| `owner` |  |
-| New user id |  |
-
-Finishing atomically:
-
-1. consumes the pending row with `UPDATE ... RETURNING`;
-1. inserts the user with the pre-generated UUID;
-1. stores the registration record and links the key row to the user.
-
-The registration server keypair is ephemeral. Its private key is discarded; only
-the public key is returned to the client.
+| `type` | `opaque_registration` |
+| `jwk` | Client public JWK |
+| `material` | OPAQUE registration record |
+| `expires_at` | `NULL` |
+| `consumed_at` | Finish time |
+| `user_id` | New user id |
+| `owner` | New user id |
 
 ### Pending login
-Created by `POST /key` with `"type": "opaque_login_state"`.
+
+`POST /key` with `"type": "opaque_login_state"` creates this row.
 
 | **Field** | **Value** |
 | --- | --- |
-| `type` |  |
-| `opaque_login_state` |  |
-| `jwk` |  |
-| Server private JWK |  |
-| `client_jwk` |  |
-| Client public JWK |  |
-| `material` |  |
-| OPAQUE `serverLoginState` |  |
-| `expires_at` |  |
-| Now + 10 minutes |  |
-| `consumed_at` |  |
-| `NULL` |  |
-| `user_id` |  |
-| User id, or `NULL` for an unknown username |  |
-| `owner` |  |
-| User id, or `NULL` for an unknown username |  |
+| `type` | `opaque_login_state` |
+| `jwk` | Server private JWK |
+| `client_jwk` | Client public JWK |
+| `material` | OPAQUE `serverLoginState` |
+| `expires_at` | Now + 10 minutes |
+| `consumed_at` | `NULL` |
+| `user_id` | User id, or `NULL` for an unknown username |
+| `owner` | User id, or `NULL` for an unknown username |
 
 ### Session
-Created by a successful `PATCH /key/:id` with `finishLoginRequest`.
+
+A successful `PATCH /key/:id` with `finishLoginRequest` creates this row.
 
 | **Field** | **Value** |
 | --- | --- |
-| `type` |  |
-| `session` |  |
-| `jwk` |  |
-| Server private JWK copied from the login state |  |
-| `client_jwk` |  |
-| Client public JWK copied from the login state |  |
-| `material` |  |
-| Raw OPAQUE `sessionKey` |  |
-| `expires_at` |  |
-| Now + 24 hours |  |
-| `consumed_at` |  |
-| `NULL` |  |
-| `user_id` |  |
-| Authenticated user id |  |
-| `owner` |  |
-| Authenticated user id |  |
+| `type` | `session` |
+| `jwk` | Server private JWK copied from the login state |
+| `client_jwk` | Client public JWK copied from the login state |
+| `material` | Raw OPAQUE `sessionKey` |
+| `expires_at` | Now + 24 hours |
+| `consumed_at` | `NULL` |
+| `user_id` | Authenticated user id |
+| `owner` | Authenticated user id |
 
-The session response includes the server public JWK, the user id, and expiry.
-The client keeps its `sessionKey` and its own private key locally. Applications
-typically store the session key in `localStorage`; the provided client does this
-automatically.
+The session response includes the public JWK of the server, the user id, and
+the expiry. The client keeps its `sessionKey` and its own private key locally.
+Applications usually store the session key in `localStorage`. The provided
+client does this itself.
 
-There is no refresh flow. When the session expires, a new login is required.
+## Requirements: key rows
+
+### Atomic registration finish
+When a registration finishes, the server shall do these steps in one transaction: consume the pending row with `UPDATE ... RETURNING`, insert the user with the pre-generated UUID, store the registration record, and link the key row to the user.
+
+### Ephemeral registration key
+The server shall discard the private key of the registration keypair and return only its public key to the client.
+
+### No refresh
+When a session expires, the client shall log in again, because there is no refresh flow.
 
 ## Registration flow
+
 ```text
 client                                      server
   |                                            |
@@ -184,6 +166,7 @@ client                                      server
 ```
 
 ### Start registration
+
 ```http
 POST /key
 Content-Type: application/json
@@ -221,12 +204,11 @@ Validation:
 
 - `username`: 1–100 characters;
 - `displayName`: optional, up to 100 characters;
-- `registrationRequest`: non-empty string;
-- `clientPublicKey`: Ed25519 public JWK without private material.
-
-`email` is not part of registration. Duplicate username returns `409`. Email, if used, is an optional, freeform, unverified profile field that can be set later via the normal user resource and is never used to prove identity.
+- `registrationRequest`: a non-empty string;
+- `clientPublicKey`: an Ed25519 public JWK without private material.
 
 ### Finish registration
+
 ```http
 PATCH /key/0190c9d2-...
 Content-Type: application/json
@@ -245,12 +227,27 @@ Response:
 }
 ```
 
-A missing, expired, or already consumed row returns `401`. A duplicate username discovered during finish returns `409`.
+## Requirements: registration
 
-The finished registration record is retained indefinitely and is used by later
-logins. It is never returned by `GET /key/:id`.
+### No email
+The registration routes shall not take `email`.
+
+Email, if an application uses it, is an optional, freeform, unverified profile field. A client can set it later through the normal user resource. SRS never uses it to prove identity.
+
+### Duplicate username at start
+If a registration start names a username that exists, then the server shall answer `409`.
+
+### Bad pending row
+If a registration finish names a missing, expired or consumed row, then the server shall answer `401`.
+
+### Duplicate username at finish
+If a registration finish finds that the username exists, then the server shall answer `409`.
+
+### Kept record
+The server shall keep the finished registration record for later logins, and shall never return it from `GET /key/:id`.
 
 ## Login flow
+
 ```text
 client                                      server
   |                                            |
@@ -283,6 +280,7 @@ client                                      server
 ```
 
 ### Start login
+
 ```http
 POST /key
 Content-Type: application/json
@@ -307,21 +305,8 @@ Response:
 }
 ```
 
-### Unknown usernames
-An unknown username must not be distinguishable from a known one at login start.
-The server:
-
-1. looks up the user;
-1. loads the registration record when found;
-1. otherwise calls OPAQUE with a null registration record and a dummy UUID;
-1. stores a login row with `user_id = NULL`;
-1. returns the same response shape and status.
-
-At finish, a login row with no `user_id`, or a failed OPAQUE exchange, returns
-`401` with `Invalid username or password`. The start response shape, status, and
-field names are identical for known and unknown users.
-
 ### Finish login
+
 ```http
 PATCH /key/0190c9d2-...
 Content-Type: application/json
@@ -341,15 +326,31 @@ Response:
 }
 ```
 
-The server never returns the OPAQUE `sessionKey` in the HTTP response. The
-client obtains it directly from `opaque.client.finishLogin`. The session row
-stores that raw value; request signatures are verified with the client public
-key sent at login, not with the session key.
+## Requirements: login
 
-A login row can be consumed once. Replaying a successful finish returns `401`.
+### Unknown usernames
+When a login start names an unknown username, the server shall call OPAQUE with a null registration record and a dummy UUID, store a login row with `user_id = NULL`, and return the same response shape, status and field names as for a known username.
+
+For a known username, the server loads the registration record. Thus nobody can tell an unknown username from a known one at login start.
+
+### Failed finish
+If a login finish has a login row with no `user_id`, or a failed OPAQUE exchange, then the server shall answer `401` with `Invalid username or password`.
+
+### Session key never returned
+The server shall never return the OPAQUE `sessionKey` in an HTTP response.
+
+The client gets it directly from `opaque.client.finishLogin`. The session row stores that raw value.
+
+### Signature key
+The server shall verify request signatures with the client public key that the client sent at login, not with the session key.
+
+### One-time login row
+If a client replays a successful login finish, then the server shall answer `401`, because a login row can be consumed only one time.
 
 ## Key status and deletion
+
 ### Status
+
 ```http
 GET /key/0190c9d2-...
 ```
@@ -366,43 +367,62 @@ Response:
 }
 ```
 
-The response contains safe metadata only. It never includes `jwk`,
-`client_jwk`, `material`, registration records, login state, or session keys.
-`HEAD /key/:id` returns the same headers without a body.
-
-Expired rows are purged before lookup. An expired or deleted key returns `404`.
-A malformed UUID returns `400`.
-
 ### Delete
+
 ```http
 DELETE /key/0190c9d2-...
 ```
 
-Returns `204`. This deletes a session for logout, or aborts a pending
-registration/login flow. Deleting a missing key returns `404`.
+## Requirements: key status and deletion
 
-## Rate limiting
-Login starts are limited per username and per client: more than 30 starts in a
-minute returns `429`. A failed finish counts against the username; five failures
-lock it for 15 minutes. Successful logins clear the failure count.
+### Safe status
+The status response shall contain only safe metadata, and never `jwk`, `client_jwk`, `material`, registration records, login state or session keys.
 
-Counters live in the system `auth_limit` table, so they survive restarts and are
-shared by every server process. A lock applies to login starts only; existing
-sessions keep working.
+### Status headers
+When the server receives `HEAD /key/:id`, the server shall answer with the same headers as `GET`, without a body.
+
+### Purge before lookup
+When the server looks up a key, the server shall first purge expired rows.
+
+### Missing key
+If a key is expired or deleted, then the server shall answer `404`.
+
+### Malformed id
+If a key id is not a valid UUID, then the server shall answer `400`.
+
+### Delete a key
+When the server receives `DELETE /key/:id`, the server shall delete the session for logout or abort the pending registration or login flow, and answer `204`.
+
+### Delete a missing key
+If a delete names a missing key, then the server shall answer `404`.
+
+## Requirements: rate limiting
+
+### Start limit
+If a username or a client makes more than 30 login starts in a minute, then the server shall answer `429`.
+
+### Lockout
+When a login finish fails five times for a username, the server shall lock that username for 15 minutes.
+
+### Clear on success
+When a login succeeds, the server shall clear the failure count of the username.
+
+### Shared counters
+The server shall keep the counters in the system `auth_limit` table, so that they survive restarts and every server process shares them.
+
+### Existing sessions
+While a username is locked, the lock shall apply to login starts only, and existing sessions shall keep working.
 
 ## TTLs and purging
+
 | **State** | **TTL** |
 | --- | --- |
-| Pending registration |  |
-| 10 minutes |  |
-| Pending login state |  |
-| 10 minutes |  |
-| Session |  |
-| 24 hours |  |
-| Finished registration record |  |
-| No expiry |  |
+| Pending registration | 10 minutes |
+| Pending login state | 10 minutes |
+| Session | 24 hours |
+| Finished registration record | No expiry |
 
-Purging runs when a registration starts, a login starts, or key status is read:
+Purging runs this statement:
 
 ```sql
 DELETE FROM key
@@ -410,55 +430,53 @@ WHERE expires_at IS NOT NULL
   AND expires_at <= now
 ```
 
-The session TTL is also the lifetime of the server-side session keypair and the
-stored client public key. When the session row is purged or deleted, both are
-discarded.
+## Requirements: purging
+
+### Purge triggers
+When a registration starts, a login starts, or a client reads key status, the server shall purge expired rows.
+
+### Session lifetime
+The session TTL shall also be the lifetime of the server-side session keypair and the stored client public key, and the server shall discard both when it purges or deletes the session row.
 
 ## Keypairs
-Every registration and login creates fresh keypairs on both sides.
+
+Every registration and login creates new keypairs on both sides.
 
 | **Flow** | **Client keypair** | **Server keypair** | **Client private key** | **Server private key** |
 | --- | --- | --- | --- | --- |
-| Registration |  |  |  |  |
-| Generated for the request |  |  |  |  |
-| Generated for the response |  |  |  |  |
-| Client-managed |  |  |  |  |
-| Discarded after response |  |  |  |  |
-| Login |  |  |  |  |
-| Generated for the request |  |  |  |  |
-| Generated for the response |  |  |  |  |
-| Client-managed |  |  |  |  |
-| Copied into the session row |  |  |  |  |
-| Session |  |  |  |  |
-| Existing login client key |  |  |  |  |
-| Existing login server key |  |  |  |  |
-| Client-managed |  |  |  |  |
-| Stored until expiry or deletion |  |  |  |  |
+| Registration | Generated for the request | Generated for the response | Client-managed | Discarded after response |
+| Login | Generated for the request | Generated for the response | Client-managed | Copied into the session row |
+| Session | Existing login client key | Existing login server key | Client-managed | Stored until expiry or deletion |
 
-The server stores only public client keys and its own private key. Losing or
-expiring the session row invalidates the server half of the pair.
+## Requirements: keypairs
+
+### Stored keys
+The server shall store only public client keys and its own private key.
+
+### Lost session row
+If the session row is lost or expires, then the server half of the pair shall become invalid.
 
 ## Storage mapping
-Auth REST paths map to the key table, not to a hand-written auth namespace:
+
+The auth REST paths map to the key table, not to a hand-written auth
+namespace:
 
 | **Request** | **Database effect** |
 | --- | --- |
-| `POST /key` + `opaque_registration` |  |
-| Insert a pending registration key row |  |
-| `POST /key` + `opaque_login_state` |  |
-| Insert a pending login key row |  |
-| `GET /key/:id` |  |
-| Read safe metadata from a key row |  |
-| `PATCH /key/:id` + `registrationRecord` |  |
-| Consume registration state, insert user |  |
-| `PATCH /key/:id` + `finishLoginRequest` |  |
-| Consume login state, insert session |  |
-| `DELETE /key/:id` |  |
-| Delete a key row |  |
+| `POST /key` + `opaque_registration` | Insert a pending registration key row |
+| `POST /key` + `opaque_login_state` | Insert a pending login key row |
+| `GET /key/:id` | Read safe metadata from a key row |
+| `PATCH /key/:id` + `registrationRecord` | Consume registration state, insert user |
+| `PATCH /key/:id` + `finishLoginRequest` | Consume login state, insert session |
+| `DELETE /key/:id` | Delete a key row |
 
-Because `key` is hidden, generic JSON:API routes cannot read or mutate key rows.
+## Requirements: storage
+
+### No generic access
+The generic JSON:API routes shall not read or change key rows, because `key` is hidden.
 
 ## Error responses
+
 Auth errors use the standard JSON:API error document:
 
 ```json
@@ -475,43 +493,42 @@ Auth errors use the standard JSON:API error document:
 
 | **Condition** | **Status** |
 | --- | --- |
-| Malformed body, field, UUID, or JWK |  |
-| `400` |  |
-| Missing, expired, consumed, or invalid auth state |  |
-| `401` |  |
-| Missing key row |  |
-| `404` |  |
-| Duplicate username |  |
-| `409` |  |
-| Too many login starts or failed logins |  |
-| `429` |  |
-| Unknown `type` in `POST /key` |  |
-| `400` |  |
-| Both finish fields or neither |  |
-| `400` |  |
+| Malformed body, field, UUID, or JWK | `400` |
+| Missing, expired, consumed, or invalid auth state | `401` |
+| Missing key row | `404` |
+| Duplicate username | `409` |
+| Too many login starts or failed logins | `429` |
+| Unknown `type` in `POST /key` | `400` |
+| Both finish fields or neither | `400` |
 
 ## Environment
-`OPAQUE_SERVER_SETUP` is required at server startup. Generate it once and keep it
-secret:
+
+Generate `OPAQUE_SERVER_SETUP` one time, and keep it secret:
 
 ```bash
 bunx @serenity-kit/opaque create-server-setup
 ```
 
-The server fails fast if the variable is missing. Never commit the value.
+## Requirements: environment
+
+### Required setup
+If `OPAQUE_SERVER_SETUP` is missing at server startup, then the server shall stop immediately.
+
+Never commit the value.
 
 ## Security properties
+
 Implemented:
 
 - passwords never cross the network;
-- OPAQUE `serverLoginState`, registration records, and session keys are stored
-  server-side rather than in client-visible tokens;
+- the server stores the OPAQUE `serverLoginState`, the registration records,
+  and the session keys, not client-visible tokens;
 - one-time registration and login state;
 - short-lived pending state;
 - automatic expiry;
-- safe status responses that never leak key material;
-- unknown usernames produce the same start response shape;
-- no plaintext password or session key is logged or returned;
+- safe status responses that never show key material;
+- unknown usernames get the same start response shape;
+- the server never logs or returns a plaintext password or session key;
 - login rate limiting and temporary lockout;
 - owner-based row authorization and sharing;
 - opt-in request signing with single-use nonces.

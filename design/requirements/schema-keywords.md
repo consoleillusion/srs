@@ -47,46 +47,26 @@ naming the schema and the property.
 ## Supported keywords
 | **Keyword** | **Effect** |
 | --- | --- |
-| `title` |  |
-| Table name after snake\_case conversion; also drives the export name |  |
-| `description` |  |
-| Documentation only |  |
-| `type` |  |
-| Base SQLite type; must be `object` for a table |  |
-| `properties` |  |
-| Columns |  |
-| `required` |  |
-| `NOT NULL` constraints (default columns are always required) |  |
-| `default` |  |
-| Column default |  |
-| `format` |  |
-| Specialized type mapping (`uuid`, `date-time`, `byte`, `email`) |  |
-| `enum` |  |
-| Text column with enum typing |  |
-| `minLength`, `maxLength`, `pattern`, `minimum`, `maximum`, `multipleOf`, `items`, `properties`, `required` |  |
-| Validation metadata; the full property schema is enforced on writes |  |
-| `readOnly` |  |
-| Standard JSON Schema: clients can read the attribute but writes to it are rejected with 400 |  |
-| `x-unique` |  |
-| Unique constraint |  |
-| `x-primary` |  |
-| Marks the property that identifies rows, in place of the generated `id` (see *Keys*) |  |
-| `x-system` |  |
-| Always-loaded system schema |  |
-| `x-view` / `x-source` |  |
-| Authored read-only view over a base table |  |
-| `x-exposed` |  |
-| `false` hides the table, property, or relation |  |
-| `x-access` |  |
-| Reads, creates, visibility, sharing, signing, roles, and audit |  |
-| `x-relations` |  |
-| Relation metadata |  |
-| `x-unique-constraints` |  |
-| Table-level unique constraints over column groups |  |
-| `x-link-any` |  |
-| Internal: allows a relation to reference rows the writer cannot read |  |
-| `x-append-only` |  |
-| `true` generates triggers that reject every `UPDATE` and `DELETE` on the table |  |
+| `title` | Table name after snake\_case conversion; also drives the export name |
+| `description` | Documentation only |
+| `type` | Base SQLite type; must be `object` for a table |
+| `properties` | Columns |
+| `required` | `NOT NULL` constraints (default columns are always required) |
+| `default` | Column default |
+| `format` | Specialized type mapping (`uuid`, `date-time`, `byte`, `email`) |
+| `enum` | Text column with enum typing |
+| `minLength`, `maxLength`, `pattern`, `minimum`, `maximum`, `multipleOf`, `items`, `properties`, `required` | Validation metadata; the full property schema is enforced on writes |
+| `readOnly` | Standard JSON Schema: clients can read the attribute but writes to it are rejected with 400 |
+| `x-unique` | Unique constraint |
+| `x-primary` | Marks the property that identifies rows, in place of the generated `id` (see *Keys*) |
+| `x-system` | Always-loaded system schema |
+| `x-view` / `x-source` | Authored read-only view over a base table |
+| `x-exposed` | `false` hides the table, property, or relation |
+| `x-access` | Reads, creates, visibility, sharing, signing, roles, and audit |
+| `x-relations` | Relation metadata |
+| `x-unique-constraints` | Table-level unique constraints over column groups |
+| `x-link-any` | Internal: allows a relation to reference rows the writer cannot read |
+| `x-append-only` | `true` generates triggers that reject every `UPDATE` and `DELETE` on the table |
 
 `additionalProperties: false` is conventional in this repository but is not the
 only accepted value.
@@ -94,30 +74,18 @@ only accepted value.
 ## Type mapping
 | **JSON Schema** | **SQLite** |
 | --- | --- |
-| `string` |  |
-| `text` |  |
-| `string` with `format: uuid` |  |
-| `blob`, default `uuid7()` when used as an ID |  |
-| `string` with `format: date-time` |  |
-| `integer` timestamp; a `default` must be an ISO 8601 date or date and time, as for filters ([HTTP API reference](api.md)) |  |
-| `string` with `format: byte` |  |
-| `blob` |  |
-| `integer` |  |
-| `integer` |  |
-| `number` |  |
-| `real` |  |
-| `boolean` |  |
-| `integer` boolean |  |
-| `object` |  |
-| `text` JSON |  |
-| `array` |  |
-| `text` JSON |  |
-| no `type`: only `oneOf`, `anyOf` or `$ref` |  |
-| `text` JSON; the value is checked against the schema |  |
-| string `enum` |  |
-| `text` with enum typing |  |
-| `[T, "null"]` |  |
-| collapses to `T`; nullability comes from `required` |  |
+| `string` | `text` |
+| `string` with `format: uuid` | `blob`, default `uuid7()` when used as an ID |
+| `string` with `format: date-time` | `integer` timestamp; a `default` must be an ISO 8601 date or date and time, as for filters ([HTTP API reference](api.md)) |
+| `string` with `format: byte` | `blob` |
+| `integer` | `integer` |
+| `number` | `real` |
+| `boolean` | `integer` boolean |
+| `object` | `text` JSON |
+| `array` | `text` JSON |
+| no `type`: only `oneOf`, `anyOf` or `$ref` | `text` JSON; the value is checked against the schema |
+| string `enum` | `text` with enum typing |
+| `[T, "null"]` | collapses to `T`; nullability comes from `required` |
 
 Column names are snake\_cased. API attribute names are the snake\_case column
 names.
@@ -252,24 +220,15 @@ Relations are declared under `x-relations`.
 ### Relation fields
 | **Field** | **Meaning** |
 | --- | --- |
-| `table` |  |
-| Target table |  |
-| `column` |  |
-| Target column, default the target table's key (`id`, or its `x-primary` property) |  |
-| `cardinality` |  |
-| `one` or `many` |  |
-| `foreignKey` |  |
-| Optional foreign-key column override for `one` |  |
-| `through` |  |
-| Optional join-table name override for `many` |  |
-| `required` |  |
-| For `one`: the foreign key is `NOT NULL`. For `many`: the relation always keeps at least one member |  |
-| `onDelete` |  |
-| Foreign-key delete action |  |
-| `onUpdate` |  |
-| Foreign-key update action |  |
-| `x-exposed` |  |
-| `false` hides the relation |  |
+| `table` | Target table |
+| `column` | Target column, default the target table's key (`id`, or its `x-primary` property) |
+| `cardinality` | `one` or `many` |
+| `foreignKey` | Optional foreign-key column override for `one` |
+| `through` | Optional join-table name override for `many` |
+| `required` | For `one`: the foreign key is `NOT NULL`. For `many`: the relation always keeps at least one member |
+| `onDelete` | Foreign-key delete action |
+| `onUpdate` | Foreign-key update action |
+| `x-exposed` | `false` hides the relation |
 
 `x-link-any` is an internal escape hatch for system resources. A `many` relation
 may use it only with a `through` join table: inverse-one relations rewrite the
@@ -346,15 +305,9 @@ object is a `SELECT` view named `snakeCase(title)`.
 
 | **Keyword** | **Where** | **Meaning** |
 | --- | --- | --- |
-| `x-view` |  |  |
-| Top level |  |  |
-| Marks the schema as an authored view; must be a boolean |  |  |
-| `x-source` |  |  |
-| Top level |  |  |
-| The base table the view selects from |  |  |
-| `x-source` |  |  |
-| Property |  |  |
-| A `<base>.<path>` path to a column or relation |  |  |
+| `x-view` | Top level | Marks the schema as an authored view; must be a boolean |
+| `x-source` | Top level | The base table the view selects from |
+| `x-source` | Property | A `<base>.<path>` path to a column or relation |
 
 `x-view: true` is the discriminator. A top-level `x-source` is read only on a
 schema marked `x-view: true`; on a table it is ignored.

@@ -5,7 +5,10 @@
 #import "@preview/cmarker:0.1.10"
 #import "@preview/mmdr:0.2.2": mermaid-svg
 
-#let sans = ("Inter", "Noto Sans", "Source Sans 3", "IBM Plex Sans", "DejaVu Sans", "Liberation Sans", "Arial")
+// Body text, and the face of the contents, part labels, breadcrumbs and headings
+// (brand/visual-identity.md). Both are in design/fonts.
+#let sans = ("Atkinson Hyperlegible Next", "Inter", "Noto Sans", "Source Sans 3", "IBM Plex Sans", "DejaVu Sans", "Liberation Sans", "Arial")
+#let display = ("Schibsted Grotesk", "Inter", "Noto Sans", "DejaVu Sans", "Arial")
 #let mono = ("JetBrains Mono", "DejaVu Sans Mono")
 
 // The build script chooses the mode. Direct compilation stays light.
@@ -128,10 +131,10 @@
 #set par(justify: false, leading: 0.8em, spacing: 1em)
 // Parts carry a "Part I - Name" label; chapters and sections have no numbers.
 #set heading(numbering: none)
-#show heading: set text(weight: "semibold")
+#show heading: set text(font: display, weight: "semibold")
 #show heading.where(level: 1): it => {
   let pieces = it.body.text.split(" · ")
-  text(30pt, weight: "bold", fill: part-title-ink, lower(pieces.at(pieces.len() - 1)))
+  text(30pt, font: display, weight: "bold", fill: part-title-ink, lower(pieces.at(pieces.len() - 1)))
 }
 #show heading.where(level: 2): it => context {
   v(1.4em)
@@ -204,11 +207,14 @@
 ]
 
 #set page(paper: "a4", margin: (x: 2.3cm, y: 2.5cm), fill: page-fill, numbering: "1",
-  footer: context [#text(8.5pt, fill: muted)[
-    #lower(title) #h(0.4em) · #h(0.4em) #lower(breadcrumb-part.get()) #h(0.4em) · #h(0.4em) #lower(breadcrumb-chapter.get())
+  footer: context [#text(8.5pt, font: display, fill: muted)[
+    #lower(title)
+    #if breadcrumb-part.get() != "" [#h(0.4em) · #h(0.4em) #lower(breadcrumb-part.get())]
+    #h(0.4em) · #h(0.4em) #lower(breadcrumb-chapter.get())
     #h(1fr) #counter(page).display()
   ]])
 
+#show outline: set text(font: display)
 #show outline.entry.where(level: 1): it => {
   show link: set text(fill: ink)
   set text(weight: "bold")
@@ -220,12 +226,12 @@
 }
 
 #breadcrumb-chapter.update("Contents")
-#text(20pt, weight: "semibold")[Contents]
+#text(20pt, font: display, weight: "semibold")[Contents]
 #v(0.8em)
 #outline(title: none, depth: 2, indent: auto)
 
 #for (part-index, part) in parts.enumerate() {
-  breadcrumb-part.update(if part.name != none { part.name } else { "" })
+  if part.name == none { breadcrumb-part.update("") }
   if part.name != none {
     let label = "Part " + numbering("I", part-index + 1) + " · " + part.name
     page(
@@ -238,6 +244,7 @@
         ]
       ],
     )[
+      #breadcrumb-part.update(part.name)
       #align(center + horizon)[#heading(level: 1, numbering: none, label)]
     ]
   }

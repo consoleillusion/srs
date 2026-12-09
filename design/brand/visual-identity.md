@@ -2,8 +2,8 @@
 style: ste
 summary: >
   The srs logotype and its rules (lowercase, sans serif, heaviest weight,
-  italic, one gray), what each choice means, the brand colours, the palette of
-  the light and dark PDFs, the title page, and the name in running text.
+  italic, one gray), what each choice means, the brand colours, the typefaces
+  and palette of the PDFs, the title page, and the name in running text.
 links: [documentation]
 ---
 
@@ -47,6 +47,23 @@ the fallbacks (`design/index.typ`).
 
 On the light page of the PDF (`#f1f1f1`), the logotype is `#6b6b6b`: 4.7:1,
 AA at any size. `#767676` is 4.0:1 on that page, which is too faint.
+
+## Typefaces
+
+| **Use** | **Typeface** |
+| --- | --- |
+| Logotype | Inter Display Black Italic |
+| Contents, part labels, breadcrumbs and headings | Schibsted Grotesk |
+| Body text | Atkinson Hyperlegible Next |
+| Code | JetBrains Mono, or DejaVu Sans Mono |
+
+Atkinson Hyperlegible Next is a sans serif for clear reading. Its capital I
+has a head and a foot, so it does not look like a lowercase l or the digit 1.
+Schibsted Grotesk is a sans serif with a strong shape for short lines.
+
+`design/fonts` holds Schibsted Grotesk and Atkinson Hyperlegible Next as TTF
+files, with their SIL Open Font Licenses. `scripts/compile-pdf.sh` always
+gives Typst this folder, so the PDF is the same on every machine.
 
 ## The PDF palette
 
