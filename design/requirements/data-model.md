@@ -1,24 +1,27 @@
 ---
-style: ste
+style: ears
 summary: >
-  Every table in SRS is generated from a JSON Schema. The generator injects the default columns, derives relations and join tables, and creates one view per table. System schemas define users, groups, the hidden key store, roles, audit entries, request nonces, login limits, and the stored schema catalog.
+  The requirements for the data model: the default columns of every table,
+  the system schemas (user, groups, the hidden key store, roles, the audit
+  log, nonces, limits, the schema catalog), join tables, views, foreign keys
+  and hidden resources.
 links: [access-control, authentication]
 ---
 
 # Data model
 
-Status: **Implemented**: the system schemas in `src/schema/system/` (built
-into the Rust program by `crates/srs-server/src/system.rs`) and the columns
-`src/db/build/columns.ts` and `crates/srs-schema/src/columns.rs` add, checked by
-`spec/unit/db/build-schema-output.test.ts`.
+Status: **Implemented** in the system schemas in `src/schema/system/`, which
+`crates/srs-server/src/system.rs` builds into the Rust program, and in the
+columns that `src/db/build/columns.ts` and `crates/srs-schema/src/columns.rs`
+add. `spec/unit/db/build-schema-output.test.ts` checks them.
 
-Every table in SRS is generated from a JSON Schema. The generator injects
-the default columns, derives relations and join tables, and creates one view per
-table. System schemas define users, groups, the hidden key store, roles, audit
-entries, request nonces, login limits, and the stored schema catalog.
+The generator makes every table in SRS from a JSON Schema. It adds the
+default columns, derives relations and join tables, and creates one view for
+each table. The system schemas define users, groups, the hidden key store,
+roles, audit entries, request nonces, login limits, and the stored schema
+catalog.
 
 ## Default columns
-Every table, including derived join tables, receives:
 
 | **Column** | **Type** | **Rules** |
 | --- | --- | --- |
@@ -32,43 +35,54 @@ Every table, including derived join tables, receives:
 | `blob`, nullable |  |  |
 | Foreign key to `user.id`, indexed, `ON DELETE SET NULL` |  |  |
 
-Every exposed table also receives `visibility`, a text column with the values
-allowed by its `x-access.visibility` and a SQL CHECK constraint. Hidden tables do
-not get it. See [Access control](../architecture/access-control.md).
+## Requirements: default columns
 
-### `id`
-UUIDv7 is stored as a 16-byte blob. Views format it as a canonical lowercase UUID
-string, and the API uses that string in documents and path parameters. A client
-may supply its own canonical UUID on create.
+### Default columns on every table
+The generator shall give every table, also every derived join table, the columns `id`, `updated_at` and `owner`.
 
-### `updated_at`
-`updated_at` is stored as Unix milliseconds. A per-table trigger sets it to the
-current time on every update. `created_at` is omitted because UUIDv7 already
-contains a timestamp.
+### Visibility column
+The generator shall give every exposed table a `visibility` text column with the values that its `x-access.visibility` allows and a SQL CHECK constraint, and it shall not give a hidden table this column.
 
-### `owner`
-`owner` records which user owns a row. It is:
+See [Access control](../architecture/access-control.md).
 
-- nullable, so rows can exist before authentication or without an owner;
-- a UUID foreign key to `user.id` only, never to `user_group.id`;
-- indexed on every table;
-- declared with `ON DELETE SET NULL`, so deleting a user preserves the row;
-- exposed as a normal JSON:API attribute, not as a relation.
+### Id storage
+The database shall store `id` as a UUIDv7 in a 16-byte blob, and the views shall format it as a canonical lowercase UUID string.
 
-Because `user` is itself a table, `user.owner` is a self-referencing foreign key
-to `user.id`. This allows one user row to point at another without a special
-case in the generator.
+### Id in the API
+The API shall use the canonical UUID string of `id` in documents and path parameters.
 
-The `owner` attribute is read-only. The server sets it to the signed-in creator;
-a value sent by a client is ignored. A row created anonymously has no owner.
+### Client ids
+When a client supplies its own canonical UUID on create, the server shall use it as the `id`.
 
-Authorization is owner-based, with per-row visibility, shares, roles, and
-inheritance. See [Access control](../architecture/access-control.md).
+### Updated time
+The database shall store `updated_at` as Unix milliseconds, and a trigger on each table shall set it to the current time on every update.
+
+The generator leaves out `created_at`, because a UUIDv7 already contains a timestamp.
+
+### Owner column
+The `owner` column shall record which user owns a row, and shall be nullable, a UUID foreign key to `user.id` only, indexed on every table, declared with `ON DELETE SET NULL`, and exposed as a normal JSON:API attribute, not as a relation.
+
+The column is nullable so that rows can exist before authentication or without an owner. `ON DELETE SET NULL` keeps the row when someone deletes a user. `owner` never references `user_group.id`.
+
+### Owner of a user row
+The `user` table shall have `user.owner` as a self-referencing foreign key to `user.id`.
+
+Thus one user row can point at another without a special case in the generator.
+
+### Owner is read-only
+The server shall set `owner` to the signed-in creator and shall ignore a value that a client sends.
+
+### Anonymous rows
+When a caller creates a row without a session, the server shall leave the row without an owner.
+
+Authorization is owner-based, with per-row visibility, shares, roles and inheritance. See [Access control](../architecture/access-control.md).
 
 ## System schemas
-System schemas are always loaded, even when application schemas change.
+
+The system schemas are always loaded, also when the application schemas change.
 
 ### `user`
+
 | **Column** | **Type** | **Notes** |
 | --- | --- | --- |
 | `username` |  |  |
@@ -86,13 +100,12 @@ System schemas are always loaded, even when application schemas change.
 
 Relations:
 
-- `groups` — many-to-many through `user_group_membership`;
-- `keys` — one-to-many, but effectively hidden because the `key` table is hidden.
-
-Registration creates the user row with the pre-generated UUID used as the OPAQUE
-`userIdentifier`, and sets `owner` to that same id.
+- `groups`: many-to-many through `user_group_membership`;
+- `keys`: one-to-many, but hidden in effect, because the `key` table is
+  hidden.
 
 ### `user_group`
+
 | **Column** | **Type** | **Notes** |
 | --- | --- | --- |
 | `name` |  |  |
@@ -102,15 +115,9 @@ Registration creates the user row with the pre-generated UUID used as the OPAQUE
 | text |  |  |
 | Optional, up to 500 characters |  |  |
 
-Groups have many users through the derived `user_group_membership` join table.
-Groups can receive shares on shareable resources. Membership never confers a
-role: roles come from `user_role` and are managed by admins. Sharing and roles
-are described in [Access control](../architecture/access-control.md).
-
 ### `key`
-The `key` table is the persistent store for all authentication state. It is
-marked `"x-exposed": false`, so it has no generic JSON:API resource, no public
-view, and no catalog entry. Auth routes are the only access path.
+
+The `key` table is the persistent store for all authentication state.
 
 Columns:
 
@@ -149,13 +156,10 @@ Columns:
 
 Relations:
 
-- `user` — `one`, foreign key `user_id`, `ON DELETE RESTRICT`.
+- `user`: `one`, foreign key `user_id`, `ON DELETE RESTRICT`.
 
-The `user` relation is `RESTRICT` rather than `SET NULL` because key history must
-remain attributable. Deleting a user with key rows therefore fails until those
-rows are removed. This is deliberate for non-repudiation.
+#### Key row types
 
-===== Key row types
 | **Type** | **Lifetime** | **`material`** | **`jwk`** | **`client_jwk`** |
 | --- | --- | --- | --- | --- |
 | `opaque_registration` (pending) |  |  |  |  |
@@ -179,16 +183,8 @@ rows are removed. This is deliberate for non-repudiation.
 | Server private JWK |  |  |  |  |
 | Client public JWK |  |  |  |  |
 
-Pending and finished registration rows both use `type = 'opaque_registration'`.
-They are distinguished by `consumed_at` and `expires_at`:
-
-- pending: `consumed_at` is `NULL`, `expires_at` is set;
-- finished: `consumed_at` is set, `expires_at` is `NULL`, `user_id` is set.
-
-Login state rows are one-time values. Successfully finishing a login sets
-`consumed_at` and creates a new `session` row in the same transaction.
-
 ### `schema`
+
 | **Column** | **Type** | **Notes** |
 | --- | --- | --- |
 | `table_name` |  |  |
@@ -198,10 +194,8 @@ Login state rows are one-time values. Successfully finishing a login sets
 | text JSON |  |  |
 | The stored schema document |  |  |
 
-This table is available for a schema catalog used by the API and the AI
-workflow. It is not yet populated automatically.
-
 ### `user_role`
+
 | **Column** | **Type** | **Notes** |
 | --- | --- | --- |
 | `role` |  |  |
@@ -211,10 +205,8 @@ workflow. It is not yet populated automatically.
 | blob |  |  |
 | Foreign key to `user.id`, required, `ON DELETE CASCADE` |  |  |
 
-The pair `(user_id, role)` is unique. Only admins can create, read, or delete
-rows. Usernames in `SRS_ADMINS` always hold `admin`.
-
 ### `audit_log`
+
 | **Column** | **Type** | **Notes** |
 | --- | --- | --- |
 | `actor` |  |  |
@@ -233,21 +225,86 @@ rows. Usernames in `SRS_ADMINS` always hold `admin`.
 | text |  |  |
 | Request signature, when the request was signed |  |  |
 
-Written by the server inside the same transaction as the audited change.
-Append-only, readable by admins.
-
 ### `request_nonce`
-Hidden table of nonces used by signed requests, with a unique
+
+A hidden table of the nonces of signed requests, with a unique
 `(session_id, nonce)` pair and an expiry. See
 [Access control](../architecture/access-control.md).
 
 ### `auth_limit`
-Hidden table of login rate-limit counters and lockouts, keyed by a string such
-as `user:alice`, so every server process shares the same limits.
+
+A hidden table of login rate-limit counters and lockouts. A string such as
+`user:alice` is the key of each row.
+
+## Requirements: system schemas
+
+### Always loaded
+The schema loader shall always load the system schemas.
+
+### Registration creates the user
+When a registration finishes, the server shall create the user row with the pre-generated UUID that OPAQUE used as the `userIdentifier`, and set `owner` to that same id.
+
+### Groups
+The `user_group` table shall have many users through the derived `user_group_membership` join table.
+
+### Group shares
+Where a resource is shareable, a group shall be able to receive shares on it.
+
+### Groups and roles
+The server shall not give a role through a group membership.
+
+Roles come from `user_role`, and admins manage them. [Access control](../architecture/access-control.md) describes sharing and roles.
+
+### Hidden key table
+The `key` table shall be `"x-exposed": false`, so that it has no generic JSON:API resource, no public view and no catalog entry.
+
+### Key access
+The server shall reach the `key` table only through the auth routes.
+
+### Key history
+The `user` relation of `key` shall be `RESTRICT`, so that the deletion of a user with key rows fails until somebody removes those rows.
+
+This rule is deliberate, for non-repudiation: the key history must stay attributable.
+
+### Registration rows
+The server shall store pending and finished registrations as rows with `type = 'opaque_registration'`.
+
+### Pending registration
+While a registration is pending, the `consumed_at` of its row shall be `NULL` and its `expires_at` shall be set.
+
+### Finished registration
+When a registration finishes, the server shall set `consumed_at`, set `expires_at` to `NULL`, and set `user_id`.
+
+### Login state
+When a login finishes successfully, the server shall set `consumed_at` on the one-time login state row and create a new `session` row in the same transaction.
+
+### Schema catalog
+The `schema` table shall be available for a schema catalog for the API and the AI workflow.
+
+Nothing fills the table automatically yet.
+
+### Role pairs
+The `user_role` table shall have a unique `(user_id, role)` pair.
+
+### Role management
+The server shall let only admins create, read or delete `user_role` rows.
+
+### Configured admins
+The server shall give the `admin` role to every username in `SRS_ADMINS`.
+
+### Audit rows
+When the server makes an audited change, the server shall write the `audit_log` row in the same transaction as the change.
+
+### Audit access
+The `audit_log` table shall be append-only and readable by admins.
+
+### Shared limits
+The `auth_limit` table shall hold the login limits, so that every server process shares the same limits.
 
 ## Derived join tables
-A many-to-many relation without an inverse `one` produces a join table. For
-example:
+
+A many-to-many relation without an inverse `one` makes a join table. For
+example, this relation makes `article_tag`:
 
 ```json
 {
@@ -257,7 +314,7 @@ example:
 }
 ```
 
-produces `article_tag`:
+`article_tag` has these parts:
 
 - `id`, `updated_at`, and `owner`;
 - `article_id` and `tag_id`, both `NOT NULL`;
@@ -265,45 +322,60 @@ produces `article_tag`:
 - a unique constraint on the pair;
 - its own trigger and view.
 
-Join-table names are derived from the two endpoints unless `through` overrides
-the name. Duplicate join tables are deduplicated. If an endpoint table or the
-relation itself is hidden, the join table is hidden too.
+## Requirements: join tables
+
+### Join-table names
+The generator shall derive the name of a join table from its two endpoints, unless `through` gives the name.
+
+### Duplicate join tables
+The generator shall make only one join table from duplicate join-table declarations.
+
+### Hidden join tables
+If an endpoint table or the relation itself is hidden, then the generator shall hide the join table.
 
 ## Views
-Every exposed table gets a `<table>_view` view. Views:
 
-- expose `id` and `updated_at`;
-- expose normal columns, including `owner`;
-- format UUID blobs as canonical UUID strings;
-- format JSON columns as JSON values;
-- embed `one` relations as nested JSON objects;
-- embed `many` relations as JSON arrays;
-- include `null` for missing nullable UUIDs;
-- omit hidden columns and hidden relations.
+Every exposed table gets a `<table>_view` view. A view does these things:
 
-The API reads views, never the base tables, for GET requests.
+- it exposes `id` and `updated_at`;
+- it exposes the normal columns, also `owner`;
+- it formats UUID blobs as canonical UUID strings;
+- it formats JSON columns as JSON values;
+- it embeds `one` relations as nested JSON objects;
+- it embeds `many` relations as JSON arrays;
+- it includes `null` for missing nullable UUIDs;
+- it leaves out hidden columns and hidden relations.
 
-## Foreign keys and deletion
-SQLite foreign-key enforcement is enabled with `PRAGMA foreign_keys = ON` when
-the application opens its database and in the test harness. Without this pragma,
-SQLite would silently skip foreign-key checks.
+## Requirements: views
 
-Deletion behavior:
+### A view for each table
+The generator shall create a `<table>_view` view for every exposed table.
 
-- `owner` references use `ON DELETE SET NULL`;
-- the `key.user` relation uses `ON DELETE RESTRICT`;
-- derived join-table rows are removed by the write layer when a resource is
-  deleted, and their endpoint foreign keys are enforced.
+### Reads from views
+When the API answers a GET request, the API shall read views, never the base tables.
 
-## Hidden resources
-`"x-exposed": false` hides a table from:
+## Requirements: foreign keys and deletion
 
-- the resource registry and catalog;
-- generated views and queries;
-- generic read, write, and delete endpoints;
-- relations in other resources that target the hidden table.
+### Foreign keys on
+When the application or the test harness opens its database, it shall run `PRAGMA foreign_keys = ON`.
 
-The `key` table is the built-in example. It still exists in the database, but it
-is reachable only through the auth service and `/key` routes. See
-[Authentication routes](authentication.md).
+Without this pragma, SQLite skips foreign-key checks and gives no warning.
 
+### Owner deletion
+The `owner` references shall use `ON DELETE SET NULL`.
+
+### Key deletion
+The `key.user` relation shall use `ON DELETE RESTRICT`.
+
+### Join rows on delete
+When a resource is deleted, the write layer shall remove its derived join-table rows, and the database shall enforce their endpoint foreign keys.
+
+## Requirements: hidden resources
+
+### Hidden tables
+Where a table is `"x-exposed": false`, the generator shall remove it from the resource registry and catalog, the generated views and queries, the generic read, write and delete endpoints, and the relations of other resources that target it.
+
+### The key table
+The `key` table shall stay in the database, reachable only through the auth service and the `/key` routes.
+
+See [Authentication routes](authentication.md).
