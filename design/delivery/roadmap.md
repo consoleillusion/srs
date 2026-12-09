@@ -87,7 +87,7 @@ Done (`v0.1.0`). The series built these parts:
 | v0.2.5 | Metrics | With `SRS_METRICS_PORT` set, a second listener on `127.0.0.1` serves Prometheus text format: requests by route pattern and status, request duration histogram, login successes and failures, backup age. Off by default. Tests cover the output. | Done |
 | v0.2.6 | Protect `audit_log` in the database | Triggers make `UPDATE` and `DELETE` on `audit_log` fail; a test proves it. | Done |
 | v0.2.7 | Ed25519 from `@noble/curves` | `tweetnacl` is removed; signing and verification use `@noble/curves`; existing signing tests pass unchanged. | Done |
-| v0.2.8 | One-way documentation | The reference lives in the book (Part VI); client usage is TSDoc; `doc/` holds only TypeDoc output and is not committed; no hand-written Markdown reference remains. | Done |
+| v0.2.8 | One-way documentation | The reference lives in the book (the requirements part); client usage is TSDoc; `doc/` holds only TypeDoc output and is not committed; no hand-written Markdown reference remains. | Done |
 
 ## v0.3 — Secure transport and accounts (TypeScript)
 
@@ -137,7 +137,7 @@ The protocol fixtures are written during v0.3.
 | **Version** | **Task** | **Done when** | **State** |
 | --- | --- | --- | --- |
 | v0.5.0 | Suite format and runner | The book defines the case format ([Implementation plan](../engineering/implementation.md)); a TypeScript runner runs every suite with the tests. | Done |
-| v0.5.1 | Protocol suite | Complete for every message in Part III, including invalid inputs. | Done |
+| v0.5.1 | Protocol suite | Complete for every message in the security part, including invalid inputs. | Done |
 | v0.5.2 | Schema engine suite | `conformance/schema/`: built objects for each schema feature, build errors by code, and migration plans for adding and removing columns and tables. | Done |
 | v0.5.3 | Query compiler and access suites | `conformance/query/`: the SQL and parameters of list reads for owners, anonymous callers, filters, related filters, shares and roles; `conformance/access/`: allow and deny for owners, other users, shares, groups, roles and declared keys. | Done |
 | v0.5.4 | HTTP suite | `conformance/http/`: sessions against a server started as a process, through the Noise channel: transport, CRUD, validation, isolation, sharing, roles, relationships, pagination, declared keys and the catalog. | Done |

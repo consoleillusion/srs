@@ -1,4 +1,4 @@
-//! The SRS wire protocol in Rust (design book, Part III), replacing
+//! The SRS wire protocol in Rust (design book, security part), replacing
 //! `src/protocol/` piece by piece. Every function here gives the same bytes
 //! and the same error codes as the TypeScript version, and both are checked
 //! against the same conformance cases in `conformance/protocol/`.

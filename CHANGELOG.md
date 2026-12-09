@@ -6,6 +6,17 @@ done-when condition. Versions follow semantic versioning; from v1.0.0 a
 breaking change to the HTTP API, the protocol or the schema keywords needs a
 new major version.
 
+## v0.8.9: Design book in parts
+
+The design book follows the rules in `design/governance/documentation.md`.
+Each chapter is in a part folder with frontmatter that declares its writing
+style, and `design/index.md` gives the reading order. The prose is in
+Simplified Technical English, and the requirements part is in EARS.
+`scripts/check-design.ts` checks the rules, and `scripts/compile-pdf.sh`
+builds a light and a dark PDF. A `v<major>.<minor>.0` release carries the dark
+one. The PDF keeps the srs logotype, and sets headings in Schibsted Grotesk
+and body text in Atkinson Hyperlegible Next.
+
 ## v0.8.8: Tauri sample app
 
 `apps/sample`, a Tauri 2 app with a device store inside: it lists, creates,
