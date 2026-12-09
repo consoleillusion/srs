@@ -255,7 +255,9 @@ The Rust pieces use vetted libraries for every cryptographic primitive:
 
 - `opaque-ke` for OPAQUE. `@serenity-kit/opaque` is built from it, so both
   sides can share a cipher suite.
-- `snow` for Noise.
+- `x25519-dalek`, `blake2`, `hmac` and `chacha20poly1305` for Noise. SRS
+  builds the handshake on them in `crates/srs-protocol`, without a Noise
+  library (D069).
 - `ed25519-dalek`.
 - The RustCrypto AEAD and hash crates.
 - `zeroize`, which wipes secrets from memory after use.
