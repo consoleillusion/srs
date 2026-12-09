@@ -154,7 +154,7 @@ jobs:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
       - run: bun run build:server
-      - run: bun test spec/conformance.test.ts -t 'conformance: http'
+      - run: "bun test spec/conformance.test.ts -t 'conformance: http'"
         env:
           SRS_CONFORMANCE_SERVER: ${{ github.workspace }}/native/srs.linux-x64
       - run: bun run test:remote --stub
