@@ -10,8 +10,9 @@ new major version.
 
 `bun run bench:book` writes `design/benchmark/results.md` from the output of
 `bun run bench`. The chapter is Part X of the book, and it is marked as
-generated and not a source of truth. `bench-results.md` also records the
-machine.
+generated and not a source of truth. Charts show throughput, latency, memory
+and startup, in a light and a dark version. `bench-results.md` also records
+the machine.
 
 ## v0.8.9: Design book in parts
 

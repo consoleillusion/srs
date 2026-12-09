@@ -42,6 +42,45 @@ Median of 3 runs, 10 s of load each, 2 cores.
 
 Machine: Intel(R) Xeon(R) Processor, 2 cores, linux 6.18.44-fc-v1422, Bun 1.4.4, 2026-12-09.
 
+### Throughput
+
+![Requests per second for each server](figures/throughput-light.svg)
+
+More is better. The bars are requests per second over the bearer transport,
+with 16 connections. Compared with TypeScript, Rust answers 2.9 times as many
+lists, 6.5 times as many single notes, and 2.7 times as many creates.
+
+### Latency
+
+![Typical and slow request times for each server](figures/latency-light.svg)
+
+Shorter and further left is better. Each line goes from p50 (the filled dot)
+to p99 (the ring). The labels give p50 / p99 in milliseconds. A short line
+means that the server stays steady under load.
+
+### Encrypted transport
+
+![Typical and slow request times through the Noise transport](figures/noise-light.svg)
+
+These are requests through the Noise transport, one at a time, through the
+secure client. The time includes the encryption, the signature and the client.
+
+### Memory
+
+![Memory of each server when idle and after load](figures/memory-light.svg)
+
+Less is better. The first group is the memory after startup. The second group
+is the memory after all the load.
+
+### Startup
+
+![Startup time of each server](figures/startup-light.svg)
+
+The time from the start of the process to the first answer of the health
+check.
+
+### All results
+
 | Measure | TypeScript | Hybrid | Rust |
 | --- | ---: | ---: | ---: |
 | startup ms | 413 | 318 | 11 |

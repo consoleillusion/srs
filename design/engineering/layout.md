@@ -37,7 +37,7 @@ src/
   index.ts         public library exports
 scripts/           `bun run try`, test-remote.ts, check-package.ts, check-book.ts,
                    check-design.ts, compile-pdf.sh, build-native.ts,
-                   build-wasm.ts, build-server.ts, bench.ts, bench-chapter.ts,
+                   build-wasm.ts, build-server.ts, bench.ts, bench-chapter.ts, bench-charts.ts,
                    container-dirs/ for Containerfile.rust, and
                    conformance-case.ts for writing new cases
 spec/              end-to-end tests through the app, and the browser test

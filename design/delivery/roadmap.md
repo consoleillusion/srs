@@ -189,7 +189,7 @@ server of v0.7.
 | v0.8.7 | SRS on a device | `crates/srs-server` is a library with `device::Device` as [SRS on a device](../requirements/device.md) specifies: it opens a data folder with the app's schema files, migrates it, creates the owner, and answers requests in process; its tests list, create, read, update and delete rows, reopen the folder, and migrate it to changed schemas. | Done |
 | v0.8.8 | Tauri sample app | `apps/sample` embeds a device store and lists, creates, edits and deletes rows of every resource, checked in headless Chrome; CI builds it as an Android APK. | Done |
 | v0.8.9 | Design book in parts | Each chapter is in `design/<part>/<chapter>.md` with frontmatter, `design/index.md` gives the reading order, `scripts/check-design.ts` passes ([Developer documentation](../governance/documentation.md)), and `scripts/compile-pdf.sh` builds the light and dark PDFs. | Done |
-| v0.8.10 | Benchmark part | `bun run bench:book` writes `design/benchmark/results.md` from `bench-results.md`, as Part X of the book, marked as generated and not a source of truth. | Done |
+| v0.8.10 | Benchmark part | `bun run bench:book` writes `design/benchmark/results.md` and its charts from `bench-results.md`, as Part X of the book, marked as generated and not a source of truth. | Done |
 
 ## v0.9 — Thirty days of Rust in production
 

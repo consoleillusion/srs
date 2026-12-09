@@ -119,7 +119,10 @@
   }
 }
 
+// An image named <name>-light.<ext> has a dark twin, <name>-dark.<ext>, which
+// the dark build uses instead.
 #let chapter-image(dir) = (src, ..args) => {
+  let src = if dark { src.replace(regex("-light\\.(svg|png)$"), m => "-dark." + m.captures.at(0)) } else { src }
   let p = if src.starts-with("/") { src } else { normalise(if dir == "" { src } else { dir + "/" + src }) }
   image(p, ..args)
 }
