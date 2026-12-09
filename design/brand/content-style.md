@@ -102,9 +102,9 @@ Vocabulary and Rules. Use it for vocabulary and business rules.
 Rules:
 
 - Define each term once, in a sentence of the form "A `<term>` is …".
-- Start a rule with a modal keyword: "It is obligatory that", "It is
-  prohibited that", "It is permitted that", "It is necessary that" or "It is
-  impossible that".
+- Start a rule with a modal keyword. The keywords are "It is obligatory
+  that", "It is prohibited that", "It is permitted that", "It is necessary
+  that" and "It is impossible that".
 - Use quantifiers: "each", "some", "at least one", "at most one", "exactly
   one".
 - Use only terms that the vocabulary defines.

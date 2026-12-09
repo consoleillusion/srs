@@ -1,7 +1,8 @@
 ---
 style: ste
 summary: >
-  Add a row before changing a design rule. When a rule is replaced, mark its row **Superseded** and name the row that replaces it.
+  Every design decision of SRS, with its reason. Add a row before you change a
+  design rule.
 links: [lifecycle#forgotten-password]
 ---
 
@@ -9,8 +10,8 @@ links: [lifecycle#forgotten-password]
 
 Status: **Implemented** for the log itself.
 
-Add a row before changing a design rule. When a rule is replaced, mark its row
-**Superseded** and name the row that replaces it.
+Add a row before you change a design rule. When a new rule replaces a rule,
+mark the old row **Superseded** and name the row that replaces it.
 
 | **ID** | **Decision** | **Why** |
 | --- | --- | --- |
@@ -86,3 +87,5 @@ Add a row before changing a design rule. When a rule is replaced, mark its row
 | D070 | A `date-time` filter value is Unix time in milliseconds or an ISO 8601 date or date and time, and so is a `date-time` column default: a date is midnight UTC, a time without an offset is the server's local time, and every part must be in range. Anything else is refused with `400` (a filter) or ignored (a default) | The server used whatever its JavaScript engine guessed, which read `1,2` as 2 January 2001 and 30 February as 1 March; a defined rule is one both servers can follow and clients can rely on |
 | D071 | The Rust server is one program, `srs`, on `axum` and `tokio`. It speaks OPAQUE on both sides with `opaque-ke` and the cipher suite of `@serenity-kit/opaque`, and its client stretches passwords with `argon2` as that package does by default: Argon2id with RFC 9106's parameters for memory-constrained environments and a zero salt. It reads the same `.srs` folder, settings and database as the TypeScript server, and the serverless handler stays TypeScript | Either server must be able to take over a project, and an owner registered by one must log in on the other; serverless platforms run JavaScript functions, not a server program |
 | D072 | An app can embed SRS: `srs_server::device::Device` keeps the database in the app's data folder, migrates it on open from the schema files the app carries, and answers the app's requests in process as one owner, with no login. Local requests count as signed. The first app is a Tauri 2 sample built for Android in CI. The work is v0.8.7 and v0.8.8, before production, so the version that runs for thirty days includes it | One person's app on their own device needs SRS's schemas and API but neither a server nor a login; doing it in v0.8 keeps the rule that nothing changes between the production run and `v1.0.0` |
+| D073 | The design book follows the rules in [Developer documentation](documentation.md): one folder for each part, frontmatter with a declared writing style, the reading order in `design/index.md`, and light and dark PDFs from one build script. The PDF keeps the srs logotype and palette ([Visual identity](../brand/visual-identity.md)) | One format for every design book, which a tool can check and an agent can read one section at a time. Simplified Technical English and EARS make the rules shorter and less ambiguous |
+| D074 | The logotype on the light page of the PDF is `#6b6b6b` | `#767676` reaches 4.5:1 only on white; on the page colour `#f1f1f1` it is 4.0:1 |
