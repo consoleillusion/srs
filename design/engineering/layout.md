@@ -1,14 +1,16 @@
 ---
 style: ste
 summary: >
-  Generated and local files are not committed: `node_modules/`, `.migrations/` (the library's own development migrations), databases, `.env`, `dist/srs.pdf`, `doc/`. A project using SRS commits its `.srs/` folder, written by the `init` command.
-links: []
+  Where everything is in the repository: the source folders, the scripts, the
+  tests, the book, the Rust crates and the sample app, which files are not
+  committed, and the files of the design book.
+links: [documentation]
 ---
 
 # Repository layout
 
-Status: **Implemented**, except the folders marked *planned*. The paths the
-book names are checked by `scripts/check-book.ts`.
+Status: **Implemented**, except the folders marked *planned*.
+`scripts/check-book.ts` checks the paths that the book names.
 
 ```text
 src/
@@ -34,7 +36,8 @@ src/
   serverless.ts    the request handler for serverless platforms
   index.ts         public library exports
 scripts/           `bun run try`, test-remote.ts, check-package.ts, check-book.ts,
-                   build-native.ts, build-wasm.ts, build-server.ts,
+                   check-design.ts, compile-pdf.sh, build-native.ts,
+                   build-wasm.ts, build-server.ts, bench.ts,
                    container-dirs/ for Containerfile.rust, and
                    conformance-case.ts for writing new cases
 spec/              end-to-end tests through the app, and the browser test
@@ -42,13 +45,15 @@ spec/              end-to-end tests through the app, and the browser test
   fixtures/        schemas and databases the tests use
   helpers/         test server, sign-in and client helpers, the Turso stand-ins
   unit/            unit tests by module
-design/            this book: one .md file per chapter, index.typ, build.sh
-dist/              generated design book PDF (srs.pdf); not committed
+design/            this book: index.md, index.typ, and one folder per part
+                   with one .md file per chapter
+dist/              generated design book PDFs (srs.pdf, srs-dark.pdf); not committed
 templates/         example schema folders for common patterns
 doc/               generated API reference (bun run docs); not committed
 conformance/       language-neutral conformance suites
   protocol/          protocol cases by topic
   schema/ query/ access/ http/   the other suites
+apps/sample/       a Tauri 2 app with an embedded device store, and its test bridge
 crates/            Rust crates (v0.8)
   srs-native/      the Node-API module Bun loads during the replacement
   srs-protocol/    the wire protocol; tests/conformance.rs runs conformance/protocol/
@@ -62,25 +67,29 @@ Cargo.toml         the Rust workspace
 Containerfile      container image (Podman or Docker)
 Containerfile.rust container image of the Rust binary alone
 CHANGELOG.md       every released version
-compile.sh         builds the design book for the release workflow
+srs-design.pdf     a committed copy of the light-mode design book
 .env.example       every setting, with defaults
 AGENTS.md          entry point for agents; CLAUDE.md is a copy
 ```
 
-Generated and local files are not committed: `node_modules/`, `.migrations/`
+Do not commit generated and local files: `node_modules/`, `.migrations/`
 (the library's own development migrations), databases, `.env`,
-`dist/srs.pdf`, `doc/`. A project using SRS commits its `.srs/` folder, written by
-the `init` command.
+`dist/srs.pdf`, `doc/`. A project that uses SRS commits its `.srs/` folder,
+which the `init` command writes.
 
 ## Design book files
 
+[Developer documentation](../governance/documentation.md) gives the rules for
+these files.
+
 | **File** | **Contents** |
 | --- | --- |
-| `index.typ` | The logotype, brand colours, page styles, parts, chapter order and Markdown renderer; the only Typst source |
-| `build.sh` | Compiles the book to `dist/srs.pdf` |
-| `why.md`, `introduction.md`, `goals.md`, `stack.md`, `architecture.md` | Part I |
-| `schema.md`, `migrations.md`, `authored-views.md`, `existing-databases.md`, `access-control.md`, `http-api.md` | Part II |
-| `threat-model.md`, `transport.md`, `accounts.md`, `requests.md`, `lifecycle.md`, `encryption.md` | Part III |
-| `operations.md`, `implementation.md`, `roadmap.md` | Part IV |
-| `contributing.md`, `layout.md`, `decisions.md`, `status.md` | Part V |
-| `ref-schema.md`, `ref-data-model.md`, `ref-api.md`, `ref-auth.md`, `ref-deployment.md`, `ref-development.md`, `ref-console.md`, `ref-branding.md` | Part VI |
+| `design/index.md` | The design title and the chapter files in reading order |
+| `design/index.typ` | The PDF template: the logotype, the palette, the page styles, the parts and the Markdown renderer. It is the only Typst source |
+| `design/<part>/<chapter>.md` | One chapter, with its frontmatter: `style`, `summary` and `links` |
+| `scripts/compile-pdf.sh` | Builds `dist/srs.pdf` and `dist/srs-dark.pdf` (`bun run design`) |
+| `scripts/check-design.ts` | Checks the documentation rules and the writing styles |
+| `scripts/check-book.ts` | Checks that the paths, scripts and commands the book names exist |
+
+The parts are `vision`, `requirements`, `architecture`, `security`,
+`engineering`, `delivery`, `operations`, `brand` and `governance`.
