@@ -169,7 +169,7 @@ of v0.7 is the reference every Rust piece is checked against.
 
 | **Version** | **Task** | **Done when** | **State** |
 | --- | --- | --- | --- |
-| v0.9.0 | Rust in production | techstudy.app is served by the Rust binary of v0.8.6, with no TypeScript server, in production. | Later |
+| v0.9.0 | Rust in production | techstudy.app is served by the Rust binary of v0.8.6, with no TypeScript server, in production. | Next |
 | v0.9.1 | Thirty days | techstudy.app runs one Rust version in production for 30 consecutive days. That version is the one tagged `v1.0.0`, so any change to it starts the count again. | Later |
 
 ## v1.0 — Stable release
