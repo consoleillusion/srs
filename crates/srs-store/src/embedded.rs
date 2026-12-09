@@ -88,7 +88,7 @@ impl Embedded {
             .as_ref()
             .ok_or_else(|| StoreError::new("The database connection is not open"))?;
         let mut statement = connection
-            .prepare(sql)
+            .prepare_cached(sql)
             .await
             .map_err(fail("prepare failed"))?;
         let columns = statement.column_names();

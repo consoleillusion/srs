@@ -17,6 +17,7 @@ axum = { version = "0.8", default-features = false, features = ["http1", "tokio"
 base64 = "0.22"
 getrandom = "0.2"
 indexmap = "2"
+mimalloc = { version = "0.1", default-features = false }
 regex = "1"
 opaque-ke = { version = "4.0.0", features = ["argon2"] }
 rand = "0.8"

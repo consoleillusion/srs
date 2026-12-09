@@ -1,5 +1,10 @@
 //! `srs`: the SRS server as one program. `srs init <schema…>` and `srs serve`.
 
+/// The allocator: musl's, used by the static Linux build, is slow for a
+/// server that allocates on every request.
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 mod accounts;
 mod ajv;
 mod api;

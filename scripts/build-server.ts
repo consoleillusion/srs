@@ -9,7 +9,8 @@
  *   bun run build:server
  *
  * Needs a Rust toolchain (`cargo`); on Linux, also the musl target
- * (`rustup target add x86_64-unknown-linux-musl`) and a C compiler.
+ * (`rustup target add x86_64-unknown-linux-musl`) and musl's C compiler,
+ * `musl-gcc` (the `musl-tools` package).
  */
 import { copyFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -26,7 +27,7 @@ const build =
     , { cwd: root
       , stdout: 'inherit'
       , stderr: 'inherit'
-      , env: { ...process.env, ...(linux ? { CC_x86_64_unknown_linux_musl: process.env.CC_x86_64_unknown_linux_musl ?? 'gcc' } : {}) }
+      , env: { ...process.env, ...(linux ? { CC_x86_64_unknown_linux_musl: process.env.CC_x86_64_unknown_linux_musl ?? 'musl-gcc' } : {}) }
       })
 if (build.exitCode !== 0) process.exit(build.exitCode ?? 1)
 

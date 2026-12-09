@@ -59,6 +59,9 @@ jobs:
         with:
           targets: x86_64-unknown-linux-musl
 
+      - name: Install musl's C compiler
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4

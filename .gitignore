@@ -49,6 +49,9 @@ dist/srs.pdf
 # bun run try
 .try/
 
+# bun run bench
+bench-results.md
+
 # Rust build output (cargo), the native module (bun run build:native) and the WebAssembly build (bun run build:wasm)
 /target/
 /native/

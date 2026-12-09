@@ -47,6 +47,7 @@
     "check:package": "bun scripts/check-package.ts",
     "build:native": "bun scripts/build-native.ts",
     "build:server": "bun scripts/build-server.ts",
+    "bench": "bun scripts/bench.ts",
     "build:wasm": "bun scripts/build-wasm.ts"
   },
   "dependencies": {

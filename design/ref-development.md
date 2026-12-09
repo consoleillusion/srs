@@ -196,7 +196,9 @@ embeds it, and copies the `srs` program into `native/` as
 `srs.<platform>-<arch>`. A program built by `cargo` alone has no console page
 and says so. On Linux on
 x86-64 it is a static binary, which needs the musl target
-(`rustup target add x86_64-unknown-linux-musl`). The HTTP cases run against
+(`rustup target add x86_64-unknown-linux-musl`) and musl's C compiler,
+`musl-gcc` (the `musl-tools` package). The program uses the mimalloc
+allocator, since musl's own is slow for a server. The HTTP cases run against
 it when `SRS_CONFORMANCE_SERVER` names it:
 
 ```bash
@@ -209,6 +211,13 @@ SRS_RUST_SERVER="$PWD/native/srs.linux-x64" bun test spec/rust-server.test.ts
 `spec/rust-server.test.ts` runs the program's bearer transport, metrics,
 backups, `import`, `publish`, the console page in headless Chrome, and the
 other commands; it skips unless `SRS_RUST_SERVER` names it.
+
+`bun run bench` compares the TypeScript server, the TypeScript server with
+every `SRS_IMPL_*` set to `rust`, and the Rust program on one project and one
+seeded database (`scripts/bench.ts`). It loads the bearer transport with
+`oha` (`cargo install oha`) and times the Noise transport through the secure
+client, and writes the medians to `bench-results.md`, which is not committed.
+On Linux it runs the server and the load on different cores.
 
 `bun run build:wasm` builds the protocol as WebAssembly into `wasm/`, and
 `spec/protocol-wasm.test.ts` runs every protocol case through it
