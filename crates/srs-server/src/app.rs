@@ -333,7 +333,7 @@ async fn route(app: &Arc<App>, req: &Req, user: &mut Option<String>) -> ApiResul
         _ => {}
     }
 
-    if !app.bearer && req.inner.is_none() && !CLEAR_ROUTES.contains(&path) {
+    if !app.bearer && req.inner.is_none() && req.local.is_none() && !CLEAR_ROUTES.contains(&path) {
         return Ok(upgrade_required(req));
     }
 
@@ -612,6 +612,9 @@ async fn session_of(app: &App, req: &Req) -> ApiResult<(Viewer, Option<crate::be
         roles: vec![],
         signed: false,
     };
+    if let Some(user) = &req.local {
+        return Ok((viewer(user.clone()), None));
+    }
     if let Some(inner) = &req.inner {
         let login = app
             .channels
@@ -646,7 +649,7 @@ async fn guard(app: &App, req: &Req, kind: &str, nested: bool) -> ApiResult<Ctx>
         .as_ref()
         .and_then(|i| app.channels.get(&i.sid))
         .and_then(|c| c.login);
-    if open && req.header("authorization").is_none() && login.is_none() {
+    if open && req.header("authorization").is_none() && login.is_none() && req.local.is_none() {
         return Ok(Ctx::from(
             req,
             Viewer {
@@ -660,6 +663,8 @@ async fn guard(app: &App, req: &Req, kind: &str, nested: bool) -> ApiResult<Ctx>
     }
     let (mut viewer, session) = session_of(app, req).await?;
     viewer.signed = match (&req.inner, &session) {
+        // A request from an embedding app, in its own process, counts as signed.
+        (None, None) if req.local.is_some() => true,
         (Some(inner), _) => {
             if signed && !inner.signed {
                 return Err(unauthorized("This request must be signed"));
@@ -867,6 +872,7 @@ async fn envelope(app: &Arc<App>, req: &Req) -> Resp {
             signature,
             signed_message,
         }),
+        local: None,
     };
     let response = handle(app, inner).await;
     let kept: Vec<(String, String)> = RESPONSE_HEADERS

@@ -129,6 +129,7 @@ async fn call(
         peer: "127.0.0.1".into(),
         origin: "http://publish.internal".into(),
         inner: None,
+        local: None,
     };
     let resp = handle(app, req).await;
     (

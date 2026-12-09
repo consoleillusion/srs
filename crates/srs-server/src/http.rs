@@ -44,6 +44,8 @@ pub struct Req {
     pub origin: String,
     /// Set for a request that came out of a channel envelope.
     pub inner: Option<Inner>,
+    /// Set for a request an embedding app makes in process: the user it is made as.
+    pub local: Option<String>,
 }
 
 impl Req {
@@ -213,6 +215,9 @@ impl HttpOptions {
 pub fn client_address(req: &Req, hops: usize) -> String {
     if let Some(inner) = &req.inner {
         return inner.client.clone();
+    }
+    if req.local.is_some() {
+        return "local".into();
     }
     if hops == 0 {
         return req.peer.clone();

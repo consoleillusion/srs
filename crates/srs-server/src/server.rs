@@ -44,6 +44,7 @@ async fn answer(
         peer: peer.ip().to_string(),
         origin: format!("http://{host}"),
         inner: None,
+        local: None,
     };
     match to_bytes(body, limit.saturating_add(1)).await {
         Ok(bytes) if bytes.len() <= limit => req.body = bytes.to_vec(),

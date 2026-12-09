@@ -132,12 +132,17 @@ pub fn yaml_to_json(yaml: &Yaml) -> Value {
 
 fn parse_file(source: &Path) -> Result<Vec<Value>> {
     let text = fs::read_to_string(source).map_err(|e| format!("{}: {e}", display(source)))?;
+    parse_text(source, &text)
+}
+
+/// The schema documents in a file's text: JSON for `.json`, YAML otherwise.
+fn parse_text(source: &Path, text: &str) -> Result<Vec<Value>> {
     let mut values = if extension(source) == ".json" {
-        let value: Value = serde_json::from_str(&text)
+        let value: Value = serde_json::from_str(text)
             .map_err(|e| format!("{}: JSON parse failed: {e}", display(source)))?;
         vec![value]
     } else {
-        let documents = YamlLoader::load_from_str(&text).map_err(|e| {
+        let documents = YamlLoader::load_from_str(text).map_err(|e| {
             let marker = e.marker();
             let line_text = text
                 .lines()
@@ -425,6 +430,30 @@ pub fn load_schemas_embedded(
             if seen.insert(file.clone()) {
                 loaded.extend(load_from_file(&file, &options)?);
             }
+        }
+    }
+    sort_loaded(&mut loaded);
+    Ok(loaded)
+}
+
+/// Load the system schemas and an app's schema files from their text, as
+/// [`load_schemas`] loads folders: `files` holds each file's name, which is
+/// its import path, and text. A `$ref` to another file is not followed.
+pub fn load_schemas_from_texts(
+    system: &[(&str, &str)],
+    files: &[(&str, &str)],
+) -> Result<Vec<LoadedSchema>> {
+    let mut loaded = Vec::new();
+    for (name, text) in system.iter().chain(files) {
+        let source = Path::new(name);
+        let json = extension(source) == ".json";
+        for (index, value) in parse_text(source, text)?.into_iter().enumerate() {
+            let schema = check_one(value, source, json, index)?;
+            loaded.push(LoadedSchema {
+                schema,
+                source: (*name).to_owned(),
+                import_path: (*name).to_owned(),
+            });
         }
     }
     sort_loaded(&mut loaded);

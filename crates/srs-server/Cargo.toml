@@ -7,6 +7,10 @@ license.workspace = true
 repository.workspace = true
 publish = false
 
+[lib]
+name = "srs_server"
+path = "src/lib.rs"
+
 [[bin]]
 name = "srs"
 path = "src/main.rs"
@@ -17,7 +21,7 @@ axum = { version = "0.8", default-features = false, features = ["http1", "tokio"
 base64 = "0.22"
 getrandom = "0.2"
 indexmap = "2"
-mimalloc = { version = "0.1", default-features = false }
+mimalloc = { version = "0.1", default-features = false, optional = true }
 regex = "1"
 opaque-ke = { version = "4.0.0", features = ["argon2"] }
 rand = "0.8"
@@ -29,3 +33,7 @@ srs-query = { path = "../srs-query" }
 srs-schema = { path = "../srs-schema" }
 srs-store = { path = "../srs-store" }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "sync", "time", "fs", "process"] }
+
+[features]
+# The program's allocator. An app that embeds the library can leave it out.
+default = ["mimalloc"]

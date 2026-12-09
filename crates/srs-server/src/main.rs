@@ -1,35 +1,12 @@
 //! `srs`: the SRS server as one program. `srs init <schema…>` and `srs serve`.
 
+use srs_server::{commands, console};
+
 /// The allocator: musl's, used by the static Linux build, is slow for a
 /// server that allocates on every request.
+#[cfg(feature = "mimalloc")]
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
-
-mod accounts;
-mod ajv;
-mod api;
-mod app;
-mod backup;
-mod bearer;
-mod channels;
-mod commands;
-mod console;
-mod db;
-mod error;
-mod http;
-mod import;
-mod keys;
-mod limits;
-mod metrics;
-mod opaque;
-mod publish;
-mod server;
-mod system;
-mod types_file;
-mod util;
-mod validate;
-mod verify;
-mod yaml;
 
 const USAGE: &str = "srs: JSON Schema in, JSON:API server out
 
