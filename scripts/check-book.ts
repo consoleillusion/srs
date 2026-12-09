@@ -27,15 +27,15 @@ const root = resolve(import.meta.dir, '..')
 const designDir = join(root, 'design')
 
 /** Chapters about the book and the process, whose status means "maintained", not "built". */
-const ABOUT_THE_BOOK = new Set(['introduction', 'contributing', 'decisions', 'roadmap', 'status', 'goals', 'why', 'stack', 'ref-branding', 'implementation'])
+const ABOUT_THE_BOOK = new Set(['introduction', 'contributing', 'decisions', 'roadmap', 'status', 'goals', 'why', 'stack', 'visual-identity', 'content-style', 'documentation', 'implementation'])
 
 /** Path prefixes that name files in this repository. */
 const REPO_PREFIXES = ['src/', 'spec/', 'scripts/', 'conformance/', 'design/', '.github/', 'templates/', 'crates/', 'apps/']
 /** Files at the root the book may name. */
-const ROOT_FILES = new Set(['package.json', 'CHANGELOG.md', 'README.md', 'AGENTS.md', 'CLAUDE.md', 'Containerfile', 'tsconfig.json', 'typedoc.json', 'bun.lock', 'compile.sh', '.env.example'])
+const ROOT_FILES = new Set(['package.json', 'CHANGELOG.md', 'README.md', 'AGENTS.md', 'CLAUDE.md', 'Containerfile', 'tsconfig.json', 'typedoc.json', 'bun.lock', '.env.example', '.gitattributes'])
 
 const problems: string[] = []
-const problem = (chapter: string, text: string) => problems.push(`design/${chapter}.md: ${text}`)
+const problem = (chapter: string, text: string) => problems.push(`design/${chapter}: ${text}`)
 
 const exists = (path: string) => stat(join(root, path)).then(() => true, () => false)
 
@@ -55,10 +55,13 @@ for (const block of usage.split(/\n(?=  \$\{srs\} )/)) {
   if (name) commandUsage.set(name, (commandUsage.get(name) ?? '') + block)
 }
 
-const chapters = (await readdir(designDir)).filter(x => x.endsWith('.md') && x !== 'README.md').map(x => x.replace(/\.md$/, '')).sort()
+// Chapters are design/<part>/<chapter>.md; a chapter is reported by that path.
+const chapters: string[] = []
+for (const part of (await readdir(designDir, { withFileTypes: true })).filter(d => d.isDirectory()).map(d => d.name).sort())
+  for (const f of (await readdir(join(designDir, part))).filter(x => x.endsWith('.md')).sort()) chapters.push(`${part}/${f}`)
 
 for (const chapter of chapters) {
-  const text = await Bun.file(join(designDir, `${chapter}.md`)).text()
+  const text = await Bun.file(join(designDir, chapter)).text()
 
   // 1. A status.
   const status = text.match(/^Status: (.*(?:\n(?!\n).*)*)/m)?.[1] ?? ''
@@ -70,6 +73,8 @@ for (const chapter of chapters) {
   for (const [, raw] of text.matchAll(/`([^`\n]+)`/g)) {
     const path = raw!.trim().replace(/[),.;:]+$/, '').replace(/:\d+$/, '')
     if (/[<>{}$\s]/.test(path) || path.includes('…')) continue
+    // Optional images: the rules say what happens when they are missing.
+    if (/^design\/(cover|part)_image\.png$/.test(path)) continue
     const isRepo = REPO_PREFIXES.some(p => path.startsWith(p)) || ROOT_FILES.has(path)
     if (!isRepo) continue
     const found = path.includes('*') ? await globMatches(path) : await exists(path)
@@ -101,7 +106,7 @@ for (const chapter of chapters) {
   }
 
   // 5. Implemented claims name something checkable.
-  if (/\*\*Implemented\*\*/.test(status) && !ABOUT_THE_BOOK.has(chapter) && cited.length === 0)
+  if (/\*\*Implemented\*\*/.test(status) && !ABOUT_THE_BOOK.has(chapter.replace(/^.*\/|\.md$/g, '')) && cited.length === 0)
     problem(chapter, 'says **Implemented** but names no source file, script or test that shows it')
 }
 

@@ -1,7 +1,7 @@
 # Changelog
 
 Every released version of SRS, newest first. Each version
-is one task in the roadmap (`design/roadmap.md`), which holds its full
+is one task in the roadmap (`design/delivery/roadmap.md`), which holds its full
 done-when condition. Versions follow semantic versioning; from v1.0.0 a
 breaking change to the HTTP API, the protocol or the schema keywords needs a
 new major version.

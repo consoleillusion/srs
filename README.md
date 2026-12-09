@@ -109,7 +109,7 @@ const articles = await client.get('/article')
 
 ## Learn more
 
-- [Design book](design/README.md) — the source of truth: goals, stack,
+- [Design book](design/index.md) — the source of truth: goals, stack,
   architecture, the security protocol, the roadmap, and the reference for the
   schema, API, deployment and development. Build it with `bun run design`.
 - API reference — generated from the code's TSDoc comments into `doc/` by
@@ -130,4 +130,4 @@ the same server as a library an app embeds, with a Tauri sample app that
 builds for Android.
 Next: serving techstudy.app with that binary. `v1.0.0` is the Rust binary
 once it has run techstudy.app in production for thirty days; pluggable
-databases follow. The [design book](design/README.md) has the roadmap.
+databases follow. The [design book](design/index.md) has the roadmap.
