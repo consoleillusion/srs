@@ -1,7 +1,8 @@
 # Console
 <!--raw-typst <ref-console> -->
 
-Status: **Implemented**.
+Status: **Implemented** (`src/console/`; the Rust program serves the same page
+from `crates/srs-server/src/console.rs`).
 
 The `console` command serves a browser page for using a server without writing a
 client: connect to it, register, log in, and read and change resources. It uses
@@ -25,6 +26,7 @@ settings, `SRS_CORS_ORIGINS=http://127.0.0.1:5735`, restart it, and run:
 
 ```bash
 bun src/cli.ts console      # bunx srs console where SRS is a dependency
+./srs console               # the Rust program
 ```
 
 Open `http://127.0.0.1:5735`, enter the server URL and the fingerprint printed

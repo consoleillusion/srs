@@ -79,6 +79,12 @@ bun src/cli.ts serve
 bun src/cli.ts console
 ```
 
+The same server is also one Rust program, `srs`, with no Bun needed. Each
+release carries it as a static Linux binary, and `bun run build:server`
+builds it from this repository. Its commands are the same (`./srs init
+src/schema`, `./srs serve`, `./srs console`), and it serves the same `.srs`
+folder and database, so either can run a project.
+
 `init` writes generated migrations and a schema fingerprint to `.srs/`.
 Commit that directory. Run `init` again after any schema change or package upgrade.
 

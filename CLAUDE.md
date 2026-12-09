@@ -28,6 +28,20 @@ bun run docs:check
 bun run design
 ```
 
+A change to the Rust crates must also pass these, as CI runs them:
+
+```sh
+cargo fmt --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+bun run build:server
+SRS_CONFORMANCE_SERVER="$PWD/native/srs.linux-x64" bun test spec/conformance.test.ts -t 'conformance: http'
+SRS_RUST_SERVER="$PWD/native/srs.linux-x64" bun test spec/rust-server.test.ts
+```
+
+The TypeScript and Rust servers implement the same book: a behaviour changed
+in one is changed in the other in the same change.
+
 Protocol conformance fixtures in `conformance/` are frozen files: change one
 only when the behaviour it pins changes.
 

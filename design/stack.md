@@ -1,10 +1,10 @@
 # Stack
 <!--raw-typst <stack> -->
 
-Status: **Implemented** for the TypeScript stack; the Rust stack is
-**Specified**.
+Status: **Implemented**: SRS is built twice, on the TypeScript stack and on the
+Rust stack, and the two serve the same projects.
 
-## Current stack
+## TypeScript stack
 
 | **Concern** | **Choice** | **Notes** |
 | --- | --- | --- |
@@ -22,7 +22,7 @@ Status: **Implemented** for the TypeScript stack; the Rust stack is
 | API reference | TypeDoc (`bunx typedoc`) | Fails on any undocumented export. |
 | Design book | Typst | `bun run design`. |
 | CI | GitHub Actions | Type-check, audit, docs, determinism, tests. |
-| Container | `oven/bun` image | Non-root, volumes for data and backups. |
+| Container | `oven/bun` image | Non-root, volumes for data and backups. The Rust program's image (`Containerfile.rust`) holds only the static binary. |
 
 ## Protocol code
 
@@ -31,15 +31,15 @@ Noise NK handshake is implemented in SRS on these primitives rather than
 taken from a little-used Noise package; it must pass the published test
 vectors before anything is built on it.
 
-## Planned Rust stack
+## Rust stack
 
-Used from series v0.8 ([Implementation plan](#implementation)).
+The crates under `crates/`, built from series v0.8 ([Implementation plan](#implementation)).
 
 | **Crate** | **Use** |
 | --- | --- |
 | `napi-rs` | Native module loaded by Bun during the piece-by-piece replacement. |
 | `wasm-bindgen` | WebAssembly build of the protocol crate for the client. |
-| `opaque-ke` | OPAQUE, with the same cipher suite and Argon2 settings as the TypeScript side. |
+| `opaque-ke`, `argon2` | OPAQUE on both sides, with the cipher suite of `@serenity-kit/opaque` and its Argon2id key stretching (D071). |
 | `x25519-dalek`, `blake2`, `hmac`, `chacha20poly1305` | Noise NK, built on these primitives in `crates/srs-protocol` rather than with a Noise library (D069). |
 | `ed25519-dalek` | Signatures, verified strictly. |
 | `hkdf`, `sha2` | RustCrypto key derivation and hashing; `chacha20poly1305` also gives XChaCha20-Poly1305 for the wrapped identity key. |
@@ -48,7 +48,8 @@ Used from series v0.8 ([Implementation plan](#implementation)).
 | `yaml-rust2` | YAML schema files. |
 | `icu_collator` | Sorting names exactly as JavaScript's `localeCompare` does, so tables, views and joins come out in the same order. |
 | `ryu-js`, `chrono` | Numbers printed as JavaScript prints them, and ISO 8601 times read by the rule both servers share (D070). |
-| `axum` on `hyper` | HTTP, when Rust takes over the socket. |
+| `axum` on `hyper`, `tokio` | HTTP and the program's runtime (`crates/srs-server`). |
+| `regex` | Patterns and formats when attribute values are checked, as Ajv checks them. |
 | `sqlx` or `sea-query` | Database access and SQL building for several dialects (v1.1). To be chosen in v1.1.0. |
 | `turso` | The embedded database: the same engine, at the same version, that `@tursodatabase/database` wraps. |
 | `reqwest`, `tokio` | The remote Turso database over Turso's HTTP protocol, as `@tursodatabase/serverless` speaks it. |

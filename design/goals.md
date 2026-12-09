@@ -1,8 +1,8 @@
 # Goals
 <!--raw-typst <goals> -->
 
-Status: **Implemented**, except the single Rust binary and pluggable databases,
-which are **Specified** ([Implementation plan](#implementation)).
+Status: **Implemented**, including the single Rust binary, except pluggable
+databases, which are **Specified** ([Implementation plan](#implementation)).
 
 ## Product goal
 

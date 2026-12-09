@@ -4,7 +4,9 @@
 Status: **Implemented**: `src/server/http.ts`, `src/server/metrics.ts`,
 `src/auth/limits.ts` and `src/db/backup.ts`, checked by
 `spec/unit/server/http.test.ts`, `spec/unit/server/metrics.test.ts` and
-`spec/unit/db/backup.test.ts`.
+`spec/unit/db/backup.test.ts`; in Rust `crates/srs-server/src/http.rs`,
+`crates/srs-server/src/metrics.rs`, `crates/srs-server/src/limits.rs` and
+`crates/srs-server/src/backup.rs`, checked by `spec/rust-server.test.ts`.
 
 ## One process per database
 

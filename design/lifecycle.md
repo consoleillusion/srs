@@ -2,7 +2,8 @@
 <!--raw-typst <lifecycle> -->
 
 Status: **Implemented** for the Noise transport (`src/auth/channel-lifecycle.ts`;
-key rotation in `src/protocol/server-keys.ts` and `srs rotate-keys`).
+key rotation in `src/protocol/server-keys.ts` and `srs rotate-keys`; in Rust
+`crates/srs-server/src/accounts.rs` and `crates/srs-server/src/commands.rs`).
 
 All operations here are signed requests in a logged-in channel unless stated
 otherwise, and all are audited in `audit_log` with resource `account`.

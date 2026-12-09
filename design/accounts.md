@@ -2,7 +2,8 @@
 <!--raw-typst <accounts> -->
 
 Status: **Implemented** over the Noise transport (`src/auth/channel-accounts.ts`,
-`src/protocol/accounts.ts`, `src/client/secure.ts`). The bearer transport's
+`src/protocol/accounts.ts`, `src/client/secure.ts`; in Rust
+`crates/srs-server/src/accounts.rs` and `crates/srs-protocol/src/accounts.rs`). The bearer transport's
 OPAQUE flows are described in [Authentication routes](#ref-auth).
 
 ## Decision

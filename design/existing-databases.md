@@ -2,7 +2,8 @@
 <!--raw-typst <existing-databases> -->
 
 Status: **Implemented** for SQLite files and files written by the Turso
-engine (`spec/import.test.ts`). PostgreSQL and MySQL sources follow pluggable
+engine (`spec/import.test.ts`; in Rust `crates/srs-server/src/import.rs`,
+checked by `spec/rust-server.test.ts`, which writes the same files). PostgreSQL and MySQL sources follow pluggable
 databases (v1.1.4). The questions under *Open* are not settled.
 
 ## Decision

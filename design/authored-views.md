@@ -1,8 +1,10 @@
 # Authored views
 <!--raw-typst <authored-views> -->
 
-Status: **Implemented** in `src/db/build/view.ts` and `src/db/views.ts`,
-checked by `spec/unit/db/authored-views.test.ts`.
+Status: **Implemented** in `src/db/build/view.ts` and `src/db/views.ts`, and
+in Rust in `crates/srs-schema/src/authored.rs` and
+`crates/srs-schema/src/views.rs`, checked by
+`spec/unit/db/authored-views.test.ts` and `conformance/schema`.
 
 ## Decision
 

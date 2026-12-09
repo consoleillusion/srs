@@ -2,7 +2,8 @@
 <!--raw-typst <migrations> -->
 
 Status: **Implemented** in `src/db/generate-migration.ts`,
-`src/db/migration-plan.ts` and `src/db/migrate.ts`, checked by
+`src/db/migration-plan.ts` and `src/db/migrate.ts`, and in Rust in
+`crates/srs-schema/src/migration.rs` and `crates/srs-server/src/commands.rs`, checked by
 `conformance/schema`, `spec/unit/db/migration-plan.test.ts`,
 `spec/unit/db/migrate.test.ts` and `spec/unit/db/idempotency.test.ts`.
 

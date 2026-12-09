@@ -1,7 +1,9 @@
 # Implementation plan
 <!--raw-typst <implementation> -->
 
-Status: **Specified**; Stage 1 is done and Stage 2 is in progress ([Roadmap](#roadmap)).
+Status: **Specified**; Stage 1 is done. In Stage 2 every piece is built and the
+Rust program serves on its own; what remains is running it in production
+(v0.9, [Roadmap](#roadmap)).
 
 ## Decision
 

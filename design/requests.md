@@ -3,7 +3,9 @@
 
 Status: **Implemented** for both transports: `src/auth/signing.ts` and
 `src/protocol/envelope.ts`, checked by `spec/signing.test.ts`,
-`spec/noise-envelope.test.ts` and `spec/secure-accounts.test.ts`.
+`spec/noise-envelope.test.ts` and `spec/secure-accounts.test.ts`; in Rust
+`crates/srs-server/src/bearer.rs`, `crates/srs-server/src/verify.rs` and
+`crates/srs-protocol/src/accounts.rs`, checked by `spec/rust-server.test.ts`.
 
 ## Decision
 

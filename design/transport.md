@@ -3,7 +3,9 @@
 
 Status: **Implemented** (`src/protocol/noise.ts`, `src/protocol/envelope.ts`,
 `src/server/noise-handshake.ts`, `src/server/noise-route.ts`,
-`src/client/channel.ts`).
+`src/client/channel.ts`; in Rust `crates/srs-protocol/src/noise.rs`,
+`crates/srs-protocol/src/envelope.rs`, `crates/srs-server/src/app.rs` and
+`crates/srs-server/src/channels.rs`).
 
 ## Decision
 

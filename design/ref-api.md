@@ -2,11 +2,12 @@
 <!--raw-typst <ref-api> -->
 
 Status: **Implemented** in `src/server/app/index.ts` and
-`src/server/query.ts`, checked by `conformance/http` and
+`src/server/query.ts`, and in Rust in `crates/srs-server/src/app.rs` and
+`crates/srs-server/src/api.rs`, checked by `conformance/http` and
 `spec/jsonapi.test.ts`. In the Noise transport the same routes and documents
 are carried inside the channel ([Transport](#transport)).
 
-SRS exposes a JSON:API 1.0 layer over Hono. Generic resource routes are
+SRS exposes a JSON:API 1.0 layer, the same from both implementations. Generic resource routes are
 generated from the exposed tables in the built schema. Authentication uses a
 small plain-JSON surface under `/key`.
 

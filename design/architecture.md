@@ -1,10 +1,17 @@
 # Architecture
 <!--raw-typst <architecture> -->
 
-Status: **Implemented** in TypeScript on Bun, including the Noise transport
-([Transport](#transport)): `src/cli.ts`, `src/server/start.ts` and
+Status: **Implemented** twice, and the two are interchangeable. In
+TypeScript on Bun: `src/cli.ts`, `src/server/start.ts` and
 `src/server/app/index.ts`, checked end to end by `conformance/http` and
-`spec/unit/server/app.test.ts`. The Rust implementation is **Specified** ([Implementation plan](#implementation)).
+`spec/unit/server/app.test.ts`. In Rust, as one program: the crates under
+`crates/`, with `crates/srs-server/src/main.rs` and
+`crates/srs-server/src/app.rs`, checked by `conformance/http` run against the
+program and by `spec/rust-server.test.ts` ([Implementation plan](#implementation)).
+
+Both read the same `.srs` folder, settings and database, so a project can be
+served by either and moved between them. Only the TypeScript implementation
+has a serverless handler, since serverless platforms run JavaScript functions.
 
 ## Generation
 
@@ -42,8 +49,9 @@ it to the same application, so resource routes do not depend on the transport.
 
 ## Storage
 
-One SQLite-compatible database file (Turso), opened by one process.
-PostgreSQL and MySQL are planned once Rust owns storage ([Implementation plan](#implementation)). Users,
+One SQLite-compatible database file (Turso), opened by one process, or a
+remote Turso database. Both implementations use the same Turso engine at the
+same version. PostgreSQL and MySQL are planned (v1.1, [Implementation plan](#implementation)). Users,
 OPAQUE records, identity public keys, login records, session certificates,
 retained signatures and the audit log are stored there. Channel keys and replay
 windows are held in memory only.
@@ -55,6 +63,9 @@ transport knows nothing about resources; resource handlers know nothing about
 encryption; the account layer is the only code that touches OPAQUE and identity
 keys.
 
-These boundaries are also the units of replacement: the server is written in
-TypeScript and is replaced by Rust one module at a time, in the order and with
-the checks given in [Implementation plan](#implementation).
+These boundaries are also the units of replacement: the Rust implementation
+replaced the TypeScript one module at a time, in the order and with the checks
+given in [Implementation plan](#implementation), and the crates follow the
+same boundaries: `srs-schema` (generation), `srs-store` (storage),
+`srs-protocol` (transport and account messages), `srs-query` (queries and
+access) and `srs-server` (HTTP, accounts and commands).

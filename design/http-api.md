@@ -4,11 +4,12 @@
 Status: **Implemented** for both transports: `src/server/app/crud.ts`,
 `src/server/app/relationships.ts` and `src/server/query.ts`, checked by
 `conformance/http`, `spec/jsonapi.test.ts`, `spec/get.test.ts` and
-`spec/post.test.ts`.
+`spec/post.test.ts`; in Rust `crates/srs-server/src/api.rs` and
+`crates/srs-query/src/read.rs`, checked by `conformance/http`.
 
 ## Decision
 
-SRS serves JSON:API 1.0 over Hono. Routes are generated from the exposed
+SRS serves JSON:API 1.0, over Hono in TypeScript and over `axum` in Rust. Routes are generated from the exposed
 resources in the built schema; there are no per-resource controllers.
 
 ## Resource routes
