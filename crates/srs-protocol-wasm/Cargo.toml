@@ -10,8 +10,12 @@ publish = false
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[features]
+# The conformance runner, for spec/protocol-wasm.test.ts. The client build leaves it out.
+conformance = ["srs-protocol/conformance"]
+
 [dependencies]
-srs-protocol = { path = "../srs-protocol", features = ["conformance"] }
+srs-protocol = { path = "../srs-protocol" }
 wasm-bindgen = "0.2"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]

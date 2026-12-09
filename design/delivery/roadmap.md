@@ -190,6 +190,7 @@ server of v0.7.
 | v0.8.8 | Tauri sample app | `apps/sample` embeds a device store and lists, creates, edits and deletes rows of every resource, checked in headless Chrome; CI builds it as an Android APK. | Done |
 | v0.8.9 | Design book in parts | Each chapter is in `design/<part>/<chapter>.md` with frontmatter, `design/index.md` gives the reading order, `scripts/check-design.ts` passes ([Developer documentation](../governance/documentation.md)), and `scripts/compile-pdf.sh` builds the light and dark PDFs. | Done |
 | v0.8.10 | Benchmark part | `bun run bench:book` writes `design/benchmark/results.md` and its charts from `bench-results.md`, as Part X of the book, marked as generated and not a source of truth. | Done |
+| v0.8.11 | Client protocol through WebAssembly | `createSecureClient` runs the protocol through the WebAssembly build of `srs-protocol` by default, with the build committed in `src/client/wasm/`; a test fails when that build is older than the Rust source; both client protocols give the same bytes; every client test, also in headless Chrome on plain HTTP, passes on it. | Done |
 
 ## v0.9 — Thirty days of Rust in production
 

@@ -90,8 +90,10 @@ control decides which accounts can do what
   a trusted path. Examples are a Bun or Node program, a CLI, a desktop app, a
   browser extension, and a web app from a trusted origin.
 - **Plain-HTTP pages.** Browsers on plain-HTTP pages do not have
-  `crypto.subtle`. Thus the client uses pure-JS primitives (`@noble/curves`,
-  `@noble/ciphers`, `@noble/hashes`) and `crypto.getRandomValues`.
+  `crypto.subtle`. Thus the client does not use it. Its protocol runs as
+  WebAssembly, or as pure-JS primitives (`@noble/curves`, `@noble/ciphers`,
+  `@noble/hashes`) where the runtime has no WebAssembly. Random values come
+  from `crypto.getRandomValues`.
 - **A compromised client device.** Malware on the device can use an unlocked
   session.
 - **Traffic analysis.** The sizes and the timing of requests are visible.

@@ -6,6 +6,16 @@ done-when condition. Versions follow semantic versioning; from v1.0.0 a
 breaking change to the HTTP API, the protocol or the schema keywords needs a
 new major version.
 
+## v0.8.11: Client protocol through WebAssembly
+
+`createSecureClient` runs its protocol through the WebAssembly build of the
+Rust protocol crate by default, so the client and the Rust server run the
+same protocol code. `protocol: 'ts'` selects the TypeScript protocol, which is
+also used where the runtime has no WebAssembly. The client build (221 KB) is
+committed in `src/client/wasm/` with its bytes embedded, and
+`spec/client-protocol.test.ts` checks it against the Rust source and compares
+it with the TypeScript protocol.
+
 ## v0.8.10: Benchmark part
 
 `bun run bench:book` writes `design/benchmark/results.md` from the output of

@@ -23,6 +23,7 @@ stack and one on the Rust stack. The two serve the same projects.
 | Schema loading | `@apidevtools/json-schema-ref-parser`, `yaml` | Reads JSON and YAML schema files and resolves `$ref`. |
 | Validation | `ajv`, `ajv-formats` | Validates write documents and auth messages against JSON Schema. |
 | Passwords | `@serenity-kit/opaque` | OPAQUE, compiled to WebAssembly from the Rust `opaque-ke`. |
+| Client protocol | `srs-protocol` as WebAssembly | The default for the secure client (`src/client/wasm/`). The `@noble/*` libraries below are the TypeScript protocol, which the server and the bearer client use. |
 | Signatures | `@noble/curves` | Ed25519, verified with strict RFC 8032 rules; X25519 for Noise. |
 | Ciphers | `@noble/ciphers` | ChaCha20-Poly1305 and XChaCha20-Poly1305. |
 | Hashes | `@noble/hashes` | SHA-256, BLAKE2s, HMAC and HKDF. |

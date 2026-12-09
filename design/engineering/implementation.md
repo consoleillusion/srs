@@ -243,11 +243,29 @@ database ([Operations](../operations/operations.md)).
 
 ## The client
 
-The public API of the client stays TypeScript. During Stage 1, its
-cryptography is TypeScript (`@noble/*` and `@serenity-kit/opaque`). When
-`srs-protocol` passes the protocol conformance suite, the client can use its
-WebAssembly build instead. Then the client and the server run the same
-protocol code. In both cases, the client must pass the same suite.
+**Implemented** (v0.8.11): `src/client/protocol.ts`, tested by
+`spec/client-protocol.test.ts`.
+
+The public API of the client stays TypeScript (D033). By default, the client
+runs its protocol through the WebAssembly build of `srs-protocol`. Thus the
+client and the Rust server run the same protocol code. OPAQUE comes from
+`@serenity-kit/opaque`, which is also WebAssembly.
+
+- `createSecureClient` takes `protocol: 'wasm' | 'ts'`. `wasm` is the default.
+- The client loads the module one time, on the first connection. Chrome does
+  not compile a large module synchronously on the main thread, so the load is
+  asynchronous.
+- Where the runtime has no WebAssembly, the client uses the TypeScript
+  protocol (`@noble/*`). A module that fails to load is an error, not a
+  fallback.
+- Both protocols must give the same bytes and the same error codes.
+  `spec/client-protocol.test.ts` compares them on random and malformed input.
+- Projects install SRS from a GitHub tag and do not build Rust. Thus the
+  client build is committed in `src/client/wasm/`, with its bytes embedded in
+  `srs-protocol-client-bytes.ts`. It works in Bun, Node, browsers and bundles
+  without a separate file (D078).
+- The committed build records a hash of the Rust source. The test fails when
+  the source changed after the build.
 
 ## Libraries
 

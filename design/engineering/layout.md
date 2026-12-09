@@ -17,6 +17,7 @@ src/
   auth/            OPAQUE service, /key routes, signing, limits, keys
     service/         registration, login and key handlers
   client/          browser-safe TypeScript client
+    wasm/            the client's WebAssembly protocol (generated, committed)
   console/         the `console` command: the browser page and its server
   db/              schema loading, derivation, building, views, migrations,
                    backup and restore
@@ -36,7 +37,7 @@ src/
   serverless.ts    the request handler for serverless platforms
   index.ts         public library exports
 scripts/           `bun run try`, test-remote.ts, check-package.ts, check-book.ts,
-                   check-design.ts, compile-pdf.sh, build-native.ts,
+                   check-design.ts, compile-pdf.sh, protocol-source-hash.ts, build-native.ts,
                    build-wasm.ts, build-server.ts, bench.ts, bench-chapter.ts, bench-charts.ts,
                    container-dirs/ for Containerfile.rust, and
                    conformance-case.ts for writing new cases
@@ -75,7 +76,9 @@ AGENTS.md          entry point for agents; CLAUDE.md is a copy
 Do not commit generated and local files: `node_modules/`, `.migrations/`
 (the library's own development migrations), databases, `.env`,
 `dist/srs.pdf`, `doc/`. A project that uses SRS commits its `.srs/` folder,
-which the `init` command writes.
+which the `init` command writes. The client's WebAssembly build in
+`src/client/wasm/` is generated, but you commit it, because projects install
+SRS from a GitHub tag and do not build Rust.
 
 ## Design book files
 

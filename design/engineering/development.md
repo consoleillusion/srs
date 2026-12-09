@@ -264,9 +264,18 @@ the load on different cores. `bun run bench:book` turns `bench-results.md` into
 the generated chapter [Benchmark results](../benchmark/results.md) and its
 charts (`scripts/bench-charts.ts`), which are not a source of truth.
 
-`bun run build:wasm` builds the protocol as WebAssembly into `wasm/`.
-`spec/protocol-wasm.test.ts` runs every protocol case through it.
-`SRS_WASM_REQUIRED=1` makes a missing build fail.
+`bun run build:wasm` builds the protocol as WebAssembly two times:
+
+- The client build goes into `src/client/wasm/`, and you commit it. It uses
+  the `wasm-release` profile, which is small, and it has no conformance runner.
+- The test build goes into `wasm/`, which is not committed. It has the
+  conformance runner: `spec/protocol-wasm.test.ts` runs every protocol case
+  through it. `SRS_WASM_REQUIRED=1` makes a missing test build fail.
+
+After a change to `crates/srs-protocol` or `crates/srs-protocol-wasm`, run
+`bun run build:wasm` and commit `src/client/wasm/`. If you do not,
+`spec/client-protocol.test.ts` fails, because the committed build records a
+hash of the Rust source (`scripts/protocol-source-hash.ts`).
 
 ### The Rust crates
 

@@ -11,24 +11,15 @@
  */
 import * as opaque from '@serenity-kit/opaque'
 import { hexToBytes } from '@noble/hashes/utils.js'
-import
-  { loginBinder
-  , registrationProofMessage
-  , requestMessage
-  , signCertificate
-  , unwrapIdentity
-  , wrapIdentity
-  } from '../protocol/accounts.ts'
 import { ProtocolError } from '../protocol/errors.ts'
 import type { PublicServerKeys } from '../protocol/server-keys.ts'
 import { fetchServerKeys, openChannel, type Channel, type ChannelResponse } from './channel.ts'
 import
   { base64UrlToBytes
   , bytesToBase64Url
-  , ed25519PublicKey
-  , ed25519Sign
   , randomBytes
   } from './crypto.ts'
+import { clientProtocol, type ClientProtocol, type ClientProtocolChoice } from './protocol.ts'
 import { ResourceServerError } from './errors.ts'
 import type { FetchLike } from './http.ts'
 
@@ -53,6 +44,13 @@ export type SecureClientOptions =
    * keys, with the new fingerprint to pin from now on. Store it.
    */
   , onServerKeyChange?: KeyChangeListener
+  /**
+   * The protocol implementation: `wasm` (the default) runs the WebAssembly
+   * build of the Rust protocol crate, the same code as the Rust server; `ts`
+   * runs the TypeScript one. Where the runtime has no WebAssembly, `wasm`
+   * uses TypeScript.
+   */
+  , protocol?: ClientProtocolChoice
   }
 
 /** Who the client is logged in as. */
@@ -153,6 +151,14 @@ export const createSecureClient =
     let pin = options.serverKey.trim().toLowerCase()
     let channel: Channel | undefined
     let login: LoginState | undefined
+    let protocol: ClientProtocol | undefined
+
+    /** The loaded protocol. Every use comes after {@link ensureChannel}, which loads it. */
+    const P =
+      (): ClientProtocol => {
+        if (!protocol) throw new Error('the protocol is not loaded yet')
+        return protocol
+      }
 
     /** Certify a fresh session key for the current channel. */
     const certify =
@@ -160,9 +166,9 @@ export const createSecureClient =
         const sessionPrivate = randomBytes(32)
         const now = Date.now()
         const { certificate, signature } =
-          signCertificate(state.identityPrivate,
+          P().signCertificate(state.identityPrivate,
             { userId: uuidBytes(state.userId), loginId: uuidBytes(state.loginId), sid: target.sid
-            , h: target.handshakeHash, sessionPublic: ed25519PublicKey(sessionPrivate)
+            , h: target.handshakeHash, sessionPublic: P().ed25519PublicKey(sessionPrivate)
             , issuedAt: now
             , expiresAt: Math.min(now + CERTIFICATE_TTL_MS, Date.parse(state.expiresAt)) })
         const response =
@@ -178,8 +184,9 @@ export const createSecureClient =
     const ensureChannel =
       async (): Promise<Channel> => {
         if (channel) return channel
+        protocol ??= await clientProtocol(options.protocol)
         if (!serverKeys) {
-          const fetched = await fetchServerKeys(fetchImpl, baseUrl, pin)
+          const fetched = await fetchServerKeys(fetchImpl, baseUrl, pin, protocol)
           serverKeys = fetched.keys
           if (fetched.fingerprint !== pin) {
             pin = fetched.fingerprint
@@ -188,17 +195,17 @@ export const createSecureClient =
         }
         let opened: Channel
         try {
-          opened = await openChannel({ fetch: fetchImpl, baseUrl, serverKeys })
+          opened = await openChannel({ fetch: fetchImpl, baseUrl, serverKeys, protocol })
         } catch (error) {
           // The cached keys may have been retired by a rotation: fetch the bundle again, once.
           if (!(error instanceof ProtocolError) || error.code !== 'handshake-failed') throw error
-          const fetched = await fetchServerKeys(fetchImpl, baseUrl, pin)
+          const fetched = await fetchServerKeys(fetchImpl, baseUrl, pin, protocol)
           serverKeys = fetched.keys
           if (fetched.fingerprint !== pin) {
             pin = fetched.fingerprint
             options.onServerKeyChange?.(pin)
           }
-          opened = await openChannel({ fetch: fetchImpl, baseUrl, serverKeys })
+          opened = await openChannel({ fetch: fetchImpl, baseUrl, serverKeys, protocol })
         }
         if (login) await certify(opened, login)
         channel = opened
@@ -216,8 +223,8 @@ export const createSecureClient =
               { method, path, headers, body
               , sign: state
                   ? (n, parts) =>
-                      ed25519Sign(
-                        requestMessage({ h: target.handshakeHash, sid: target.sid, n, ...parts })
+                      P().ed25519Sign(
+                        P().requestMessage({ h: target.handshakeHash, sid: target.sid, n, ...parts })
                         , state.sessionPrivate)
                   : undefined })
           } catch (error) {
@@ -257,17 +264,17 @@ export const createSecureClient =
           opaque.client.finishRegistration({ clientRegistrationState, registrationResponse: started.registrationResponse, password })
         return { started, registrationRecord, exportKey, finishIdentity: (userId: string) => {
           const identityPrivate = randomBytes(32)
-          const identityPublic = ed25519PublicKey(identityPrivate)
+          const identityPublic = P().ed25519PublicKey(identityPrivate)
           const id = uuidBytes(userId)
           return (
             { identityPrivate, identityPublic
             , body:
                 { registrationRecord
                 , identityPublic: bytesToBase64Url(identityPublic)
-                , wrappedIdentity: bytesToBase64Url(wrapIdentity(
+                , wrappedIdentity: bytesToBase64Url(P().wrapIdentity(
                     { exportKey: base64UrlToBytes(exportKey), userId: id, identityPublic, identityPrivate, nonce: randomBytes(24) }))
-                , proof: bytesToBase64Url(ed25519Sign(
-                    registrationProofMessage(target.handshakeHash, id, username.toLowerCase(), identityPublic), identityPrivate)) } })
+                , proof: bytesToBase64Url(P().ed25519Sign(
+                    P().registrationProofMessage(target.handshakeHash, id, username.toLowerCase(), identityPublic), identityPrivate)) } })
         } }
       }
 
@@ -290,7 +297,7 @@ export const createSecureClient =
           await expectJson<{ loginId: string, userId: string, expiresAt: string, identityPublic: string | null, wrappedIdentity: string | null }>(
             sendJson('PUT', `/account/login/${started.id}`
               , { finishLoginRequest: finished?.finishLoginRequest ?? startLoginRequest
-                , binder: bytesToBase64Url(loginBinder(sessionKey, target.handshakeHash, target.sid)) }
+                , binder: bytesToBase64Url(P().loginBinder(sessionKey, target.handshakeHash, target.sid)) }
               , JSON_TYPE))
         if (!finished) throw new ResourceServerError(401, 'Unauthorized', 'Invalid username or password')
 
@@ -308,7 +315,7 @@ export const createSecureClient =
         } else {
           identityPublic = base64UrlToBytes(result.identityPublic)
           identityPrivate =
-            unwrapIdentity(
+            P().unwrapIdentity(
               { exportKey: base64UrlToBytes(finished.exportKey), userId: uuidBytes(result.userId)
               , identityPublic, wrapped: base64UrlToBytes(result.wrappedIdentity) })
         }
@@ -337,14 +344,14 @@ export const createSecureClient =
               { clientRegistrationState, registrationResponse: started.registrationResponse, password: input.password })
 
           const identityPrivate = randomBytes(32)
-          const identityPublic = ed25519PublicKey(identityPrivate)
+          const identityPublic = P().ed25519PublicKey(identityPrivate)
           const userId = uuidBytes(started.userId)
           const wrapped =
-            wrapIdentity(
+            P().wrapIdentity(
               { exportKey: base64UrlToBytes(exportKey), userId, identityPublic, identityPrivate
               , nonce: randomBytes(24) })
           const proof =
-            ed25519Sign(registrationProofMessage(target.handshakeHash, userId, username, identityPublic), identityPrivate)
+            P().ed25519Sign(P().registrationProofMessage(target.handshakeHash, userId, username, identityPublic), identityPrivate)
           await expectJson(
             sendJson('PUT', `/account/registration/${started.id}`
               , { registrationRecord
@@ -368,7 +375,7 @@ export const createSecureClient =
             opaque.client.finishRegistration({ clientRegistrationState, registrationResponse: started.registrationResponse, password: newPassword })
           // The same identity key, wrapped under the new password.
           const wrapped =
-            wrapIdentity(
+            P().wrapIdentity(
               { exportKey: base64UrlToBytes(exportKey), userId: uuidBytes(state.userId)
               , identityPublic: state.identityPublic, identityPrivate: state.identityPrivate, nonce: randomBytes(24) })
           const response =

@@ -305,4 +305,5 @@ export const createResourceServerClient =
       })
   }
 export { createSecureClient, type KeyChangeListener, type SecureClient, type SecureClientOptions, type SecureLogin } from './secure.ts'
+export type { ClientProtocolChoice } from './protocol.ts'
 export type { ChannelResponse } from './channel.ts'

@@ -12,3 +12,10 @@ repository = "https://github.com/consoleillusion/srs"
 [profile.release]
 lto = true
 strip = "debuginfo"
+
+# The client's WebAssembly build (bun run build:wasm): small over fast.
+[profile.wasm-release]
+inherits = "release"
+opt-level = "z"
+codegen-units = 1
+panic = "abort"

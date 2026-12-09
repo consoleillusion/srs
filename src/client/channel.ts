@@ -1,23 +1,18 @@
 /**
  * The client side of the Noise transport: fetch and check the server's key
  * bundle, run the handshake, and send requests through the channel (design
- * book, Transport). Pure JavaScript; works on plain-HTTP pages.
+ * book, Transport), with the protocol functions of a {@link ClientProtocol}.
+ * Works on plain-HTTP pages.
  *
  * @module
  */
 import { hexToBytes } from '@noble/hashes/utils.js'
 import { ProtocolError } from '../protocol/errors.ts'
-import
-  { decodeResponse
-  , encodeRequest
-  , open
-  , parseEnvelope
-  , seal
-  } from '../protocol/envelope.ts'
-import { initiator, type HandshakeResult } from '../protocol/noise.ts'
-import { checkFingerprint, checkTransition, fingerprint, srsPrologue, type PublicServerKeys } from '../protocol/server-keys.ts'
+import type { HandshakeResult } from '../protocol/noise.ts'
+import type { PublicServerKeys } from '../protocol/server-keys.ts'
 import { base64UrlToBytes } from './crypto.ts'
 import type { FetchLike } from './http.ts'
+import { tsClientProtocol, type ClientProtocol } from './protocol.ts'
 
 /** Media type of Noise handshake messages and envelopes. */
 export const NOISE_MEDIA_TYPE = 'application/vnd.srs.noise'
@@ -71,6 +66,7 @@ export type ChannelErrorCode =
  * @param fetchImpl - The fetch to use.
  * @param baseUrl - The server's base URL.
  * @param pinned - The `srs1:` fingerprint the client was configured with.
+ * @param protocol - The protocol functions; TypeScript when omitted.
  * @returns The keys and their fingerprint, which differs from `pinned` when the
  *   client followed a key rotation signed by the pinned keys.
  * @throws {@link ProtocolError} `fingerprint-mismatch` when the server's keys differ
@@ -78,7 +74,9 @@ export type ChannelErrorCode =
  *   when the offered transition does not verify.
  */
 export const fetchServerKeys =
-  async (fetchImpl: FetchLike, baseUrl: string, pinned: string): Promise<{ keys: PublicServerKeys, fingerprint: string }> => {
+  async (fetchImpl: FetchLike, baseUrl: string, pinned: string, protocol: ClientProtocol = tsClientProtocol)
+  : Promise<{ keys: PublicServerKeys, fingerprint: string }> => {
+    const { checkFingerprint, checkTransition, fingerprint } = protocol
     const response = await fetchImpl(`${baseUrl}/noise/keys`)
     if (!response.ok) throw new ProtocolError('handshake-failed', `key bundle request failed: ${response.status}`)
     type Bundle = { x25519?: unknown, ed25519?: unknown }
@@ -108,11 +106,13 @@ export const fetchServerKeys =
 /**
  * Run the handshake and open a channel.
  *
- * @param options - The fetch to use, the server's base URL, and its checked public keys.
+ * @param options - The fetch to use, the server's base URL, its checked public keys, and the
+ *   protocol functions (TypeScript when omitted).
  * @throws {@link ProtocolError} `handshake-failed` when the server does not complete it.
  */
 export const openChannel =
-  async (options: { fetch: FetchLike, baseUrl: string, serverKeys: PublicServerKeys }): Promise<Channel> => {
+  async (options: { fetch: FetchLike, baseUrl: string, serverKeys: PublicServerKeys, protocol?: ClientProtocol }): Promise<Channel> => {
+    const { decodeResponse, encodeRequest, initiator, open, parseEnvelope, seal, srsPrologue } = options.protocol ?? tsClientProtocol
     const handshake = initiator({ prologue: srsPrologue(options.serverKeys), responderStatic: options.serverKeys.x25519 })
     const response =
       await options.fetch(

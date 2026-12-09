@@ -36,6 +36,9 @@ Status: **Implemented**. Keep this chapter current with every change.
   vectors and strict Ed25519 edge cases.
 - The protocol in Rust (`crates/srs-protocol`):
   - It passes the protocol suite natively and as WebAssembly.
+  - The secure client runs it as WebAssembly by default, also in the browser
+    console on plain HTTP. `spec/client-protocol.test.ts` compares it with the
+    TypeScript client protocol.
   - With `SRS_IMPL_PROTOCOL=rust`, the server runs its protocol through the
     native module (`crates/srs-native`) and passes every test.
   - `spec/native-protocol.test.ts` compares the two implementations on random
@@ -108,8 +111,6 @@ Everything with the state **Next**, **Later** or **Open** in
   them. The title page stays the rendered example.
 - The native module is built and tested on Linux. CI builds it on macOS and
   Windows. When it passes there, v0.8.0 is closed.
-- The WebAssembly build gives only the conformance runner. The browser client
-  keeps using the TypeScript protocol until its API is added.
 - With the Rust schema engine, the Rust YAML parser words a YAML syntax error.
   A file with several meta-schema problems can list them in a different order.
   Both still name the file, document, line and keyword.
