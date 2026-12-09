@@ -1,44 +1,66 @@
 ---
 style: ste
 summary: >
-  The `import` command gives an existing SQLite database an SRS API in two steps. The source file is only ever opened read-only.
+  How the `import` command gives an existing SQLite or Turso database an SRS
+  API: the two steps, how keys stay the same, how source types map to schema
+  keywords, how rows are copied, and the open questions.
 links: [schema-keywords]
 ---
 
 # Existing databases
 
-Status: **Implemented** for SQLite files and files written by the Turso
-engine (`spec/import.test.ts`; in Rust `crates/srs-server/src/import.rs`,
-checked by `spec/rust-server.test.ts`, which writes the same files). PostgreSQL and MySQL sources follow pluggable
+Status: **Implemented** for SQLite files and for files that the Turso engine
+writes. The test is `spec/import.test.ts`. The Rust file is
+`crates/srs-server/src/import.rs`, and `spec/rust-server.test.ts` checks that
+it writes the same files. PostgreSQL and MySQL sources come after pluggable
 databases (v1.1.4). The questions under *Open* are not settled.
 
 ## Decision
 
 The `import` command gives an existing SQLite database an SRS API in two
-steps. The source file is only ever opened read-only.
+steps. The command opens the source file only as read-only.
 
-The source is read with the Turso engine, which reads plain SQLite files and
-the files it writes itself. Turso allows column types plain SQLite cannot read,
-such as `uuid`; those files can be imported too.
+The Turso engine reads the source. It reads plain SQLite files and the files
+that it writes itself. Turso allows column types that plain SQLite cannot
+read, such as `uuid`. You can also import those files.
 
-1. **Schemas.** `import <file.db> --out schemas` writes one schema file per table,
-  from the table's columns, primary key, unique constraints and foreign keys,
-  and writes `import-report.md` beside the folder listing everything it could
-  not carry over. The files are ordinary schemas: review them, add `x-access`
-  rules, and change anything before going on.
-1. **Rows.** After `init`, and after registering the user who will own the rows,
-  `import <file.db> --data --owner <username>` copies every row into the SRS
-  database in one transaction, with the server stopped.
+The first step writes the schemas:
 
-Keys are kept. A table's single-column integer or text primary key becomes its
-`x-primary` property ([Schema reference](../requirements/schema-keywords.md), *Keys*), so rows keep their ids, foreign
-keys keep their values, and other programs can still find rows by the ids they
-know. Because the key is written into the schema file, running `init` again
-always produces the same tables.
+1. Run `import <file.db> --out schemas`.
+2. Read `import-report.md`.
+3. Review the schema files.
+4. Add `x-access` rules to the schema files.
 
-The rows are copied, not served in place: SRS needs its own columns on every
-table (`owner`, `visibility`, `updated_at`) and its own tables, and adding
-those to a live database another program uses could break it.
+The command writes one schema file for each table, from its columns, primary
+key, unique constraints and foreign keys. It writes `import-report.md` beside
+the folder. The report lists everything that the command could not carry
+over. The files are ordinary schemas, so you can change anything in them
+before you continue.
+
+The second step copies the rows:
+
+1. Run `init`.
+2. Register the user who will own the rows.
+3. Stop the server.
+4. Run `import <file.db> --data --owner <username>`.
+
+The command copies every row into the SRS database in one transaction.
+
+The keys stay the same. A single-column integer or text primary key becomes
+the `x-primary` property of its table
+([Schema reference](../requirements/schema-keywords.md), *Keys*). Thus:
+
+- rows keep their ids;
+- foreign keys keep their values;
+- other programs can still find rows by the ids that they know.
+
+The schema file holds the key, so `init` always makes the same tables when you
+run it again.
+
+The command copies the rows. SRS does not serve the source database in place,
+because SRS needs its own columns on every table (`owner`, `visibility`,
+`updated_at`) and its own tables. If SRS added them to a live database that
+another program uses, that program could break.
 
 ## Running it
 
@@ -78,26 +100,28 @@ bun src/cli.ts serve
 
 ## Rows
 
-- Every column keeps its value, converted only for booleans, dates, bytes and
-  uuids. JSON is copied as its text after checking that it parses.
-- Names are compared without case, as SQLite compares them; the Turso engine
-  reports some in lower case.
-- Tables are copied in dependency order, so every foreign key finds its row.
-  A table whose rows refer to other rows of the same table must have those
-  rows in the order the foreign key needs.
-- Every row is owned by `--owner` and gets the schema's default visibility
-  (`private` unless the schema says otherwise). The owner can then share rows
-  or open them up.
-- The copy is one transaction: it all lands or none of it does. Each table's
-  copy is recorded in the audit log as an `import` by the owner.
-- Tables must be empty. Running `--data` a second time is refused.
+- Every column keeps its value. The command converts only booleans, dates,
+  bytes and uuids. It copies JSON as its text, after it checks that the text
+  parses.
+- The command compares names without case, as SQLite compares them. The Turso
+  engine reports some names in lower case.
+- The command copies the tables in dependency order, so every foreign key
+  finds its row. Some rows of a table can refer to other rows of the same
+  table. Then the table must have those rows in the order that the foreign key
+  needs.
+- The `--owner` user owns every row. Each row gets the default visibility of
+  its schema: `private`, unless the schema gives another value. The owner can
+  then share rows or open them up.
+- The copy is one transaction: all of it lands, or none of it lands. The audit
+  log records the copy of each table as an `import` by the owner.
+- The tables must be empty. The command refuses a second run of `--data`.
 
 ## Open
 
-- **Serving a database in place.** Whether SRS should also serve an existing
-  database live, instead of a copy, and how it would add its columns without
-  disturbing the other programs using it.
-- **Keeping a copy in step.** Whether `--data` should be repeatable, copying only
-  rows changed since the last run.
-- **Owners per row.** Whether a source column (such as `created_by`) can be
-  mapped to owners, matching usernames.
+- **Serving a database in place.** Should SRS also serve an existing database
+  live, instead of a copy? If so, how can it add its columns without a
+  problem for the other programs that use the database?
+- **Keeping a copy in step.** Should `--data` be repeatable, and copy only the
+  rows that changed since the last run?
+- **Owners per row.** Can a source column (such as `created_by`) give the
+  owners, by matching usernames?

@@ -1,14 +1,16 @@
 ---
 style: ste
 summary: >
-  Every library the transport and accounts need is already in the stack. The Noise NK handshake is implemented in SRS on these primitives rather than taken from a little-used Noise package; it must pass the published test vectors before anything is built on it.
+  The libraries and tools of the TypeScript stack and of the Rust stack, how
+  SRS builds the Noise handshake on them, and the policy for adding or
+  replacing a library.
 links: [implementation, decisions]
 ---
 
 # Stack
 
-Status: **Implemented**: SRS is built twice, on the TypeScript stack and on the
-Rust stack, and the two serve the same projects.
+Status: **Implemented**. There are two builds of SRS: one on the TypeScript
+stack and one on the Rust stack. The two serve the same projects.
 
 ## TypeScript stack
 
@@ -32,14 +34,15 @@ Rust stack, and the two serve the same projects.
 
 ## Protocol code
 
-Every library the transport and accounts need is already in the stack. The
-Noise NK handshake is implemented in SRS on these primitives rather than
-taken from a little-used Noise package; it must pass the published test
-vectors before anything is built on it.
+The stack has every library that the transport and the accounts need. SRS
+builds the Noise NK handshake on these primitives itself. It does not use a
+little-used Noise package. The handshake must pass the published test vectors
+before anything else uses it.
 
 ## Rust stack
 
-The crates under `crates/`, built from series v0.8 ([Implementation plan](../engineering/implementation.md)).
+The crates under `crates/`. Series v0.8 built them
+([Implementation plan](../engineering/implementation.md)).
 
 | **Crate** | **Use** |
 | --- | --- |
@@ -63,10 +66,10 @@ The crates under `crates/`, built from series v0.8 ([Implementation plan](../eng
 ## Library policy
 
 - Every cryptographic primitive comes from a vetted, maintained library. SRS
-  never implements a primitive itself; it implements only the protocol joins
-  this book specifies.
-- Adding or replacing a cryptographic or protocol library needs a decision row
-  ([Decision log](../governance/decisions.md)).
-- Any other new dependency must be used, maintained, and pass `bun audit`.
-  Unused dependencies are removed.
-- `bun.lock` is committed and CI installs with `--frozen-lockfile`.
+  never implements a primitive itself. It implements only the protocol joins
+  that this book specifies.
+- To add or replace a cryptographic or protocol library, add a decision row
+  first ([Decision log](../governance/decisions.md)).
+- Any other new dependency must be in use and maintained, and it must pass
+  `bun audit`. Remove a dependency that nothing uses.
+- Commit `bun.lock`. CI installs with `--frozen-lockfile`.

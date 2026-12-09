@@ -1,22 +1,25 @@
 ---
 style: ste
 summary: >
-  SRS serves JSON:API 1.0, over Hono in TypeScript and over `axum` in Rust. Routes are generated from the exposed resources in the built schema; there are no per-resource controllers.
+  The JSON:API 1.0 routes that SRS generates for each exposed resource, the
+  two transports that carry them, the account routes, and the request limits.
 links: [implementation, authentication, accounts]
 ---
 
 # HTTP API
 
-Status: **Implemented** for both transports: `src/server/app/crud.ts`,
-`src/server/app/relationships.ts` and `src/server/query.ts`, checked by
-`conformance/http`, `spec/jsonapi.test.ts`, `spec/get.test.ts` and
-`spec/post.test.ts`; in Rust `crates/srs-server/src/api.rs` and
-`crates/srs-query/src/read.rs`, checked by `conformance/http`.
+Status: **Implemented** for both transports. The files are
+`src/server/app/crud.ts`, `src/server/app/relationships.ts` and
+`src/server/query.ts`. The tests are `conformance/http`,
+`spec/jsonapi.test.ts`, `spec/get.test.ts` and `spec/post.test.ts`. The Rust
+files are `crates/srs-server/src/api.rs` and `crates/srs-query/src/read.rs`,
+and `conformance/http` checks them.
 
 ## Decision
 
-SRS serves JSON:API 1.0, over Hono in TypeScript and over `axum` in Rust. Routes are generated from the exposed
-resources in the built schema; there are no per-resource controllers.
+SRS serves JSON:API 1.0, over Hono in TypeScript and over `axum` in Rust. SRS
+generates the routes from the exposed resources in the built schema. There are
+no per-resource controllers.
 
 ## Resource routes
 
@@ -32,15 +35,16 @@ GET, PATCH, POST, DELETE
 GET, HEAD   /:type/:id/:rel            related resources
 ```
 
-- Reads come from generated views; writes go to base tables.
+- Reads come from generated views. Writes go to base tables.
 - Collections support pagination, sorting, filtering, sparse fieldsets and
-  `include`, with read access applied at every step.
-- Unknown or unreadable resources return `404`, invalid input `400`,
-  constraint violations `409`.
+  `include`. SRS applies the read access at every step.
+- An unknown or unreadable resource returns `404`. Invalid input returns
+  `400`. A constraint violation returns `409`.
 
 ## Transports
 
-The same routes are reached in one of two ways, chosen with `SRS_TRANSPORT`.
+A client reaches the same routes in one of two ways. `SRS_TRANSPORT` selects
+the way.
 
 |  | **`noise`** | **`bearer`** |
 | --- | --- | --- |
@@ -49,23 +53,27 @@ The same routes are reached in one of two ways, chosen with `SRS_TRANSPORT`.
 | Signing | Every request after login | Per resource, with `x-srs-*` headers |
 | Status | Implemented | Implemented |
 
-The HTTP end-to-end tests drive the server over HTTP only, so they serve as
-the conformance suite for any implementation ([Implementation plan](../engineering/implementation.md)).
+The HTTP end-to-end tests drive the server over HTTP only. Thus they are the
+conformance suite for any implementation
+([Implementation plan](../engineering/implementation.md)).
 
-`noise` is the default for the `serve` command, and for `createApp` whenever a key
-bundle is given. `SRS_TRANSPORT=bearer` selects the bearer transport. In `noise` mode the server answers
-only these routes in the clear: `/healthz`, `/readyz`, `/noise/keys`,
-`/noise/handshake` and `/noise`. Every other request is refused, so nothing can
-be downgraded to an unencrypted route.
+`noise` is the default for the `serve` command. It is also the default for
+`createApp` when the caller gives a key bundle. `SRS_TRANSPORT=bearer` selects
+the bearer transport. In `noise` mode, the server answers only these routes in
+the clear: `/healthz`, `/readyz`, `/noise/keys`, `/noise/handshake` and
+`/noise`. The server refuses every other request, so no request can go to an
+unencrypted route instead.
 
 ## Account routes
 
 In the bearer transport, registration and login use a small plain-JSON
-surface under `/key` ([Authentication routes](../requirements/authentication.md)). In the Noise transport they use the routes
-under `/account`, which exist only inside a channel ([Accounts and login](../security/accounts.md)).
+surface under `/key` ([Authentication routes](../requirements/authentication.md)).
+In the Noise transport, they use the routes under `/account`. These routes
+exist only inside a channel ([Accounts and login](../security/accounts.md)).
 
 ## Request limits
 
-Bodies over the configured limit return `413`. Requests over the per-client
-rate limit return `429` with `Retry-After`. Responses carry standard security
-headers. CORS headers are sent only for configured origins.
+A body over the configured limit returns `413`. A request over the
+per-client rate limit returns `429` with `Retry-After`. Responses have the
+standard security headers. The server sends CORS headers only for configured
+origins.

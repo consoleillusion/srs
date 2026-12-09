@@ -1,23 +1,27 @@
 ---
 style: ste
 summary: >
-  Authorization is declarative and central. Each resource carries an `x-access` object; every key is optional and its absence gives the secure default.
+  How SRS decides who can read and change each row: the `x-access` keys and
+  their secure defaults, the rules for owners, shares, visibility, roles and
+  inheritance, and the known limits.
 links: [requests]
 ---
 
 # Access control
 
-Status: **Implemented**, including the meaning of `signed` under the Noise
-transport ([Signed requests](../security/requests.md)): `src/server/scope.ts`,
-`src/db/access.ts` and `src/server/app/guard.ts`, and in Rust
-`crates/srs-query/src/scope.rs` and `crates/srs-server/src/app.rs`, checked by
-`conformance/access`, `spec/access.test.ts`, `spec/sharing.test.ts`,
-`spec/visibility.test.ts`, `spec/inherit.test.ts` and `spec/roles.test.ts`.
+Status: **Implemented**, with the meaning of `signed` under the Noise
+transport ([Signed requests](../security/requests.md)). The files are
+`src/server/scope.ts`, `src/db/access.ts` and `src/server/app/guard.ts`. The
+Rust files are `crates/srs-query/src/scope.rs` and
+`crates/srs-server/src/app.rs`. The tests are `conformance/access`,
+`spec/access.test.ts`, `spec/sharing.test.ts`, `spec/visibility.test.ts`,
+`spec/inherit.test.ts` and `spec/roles.test.ts`.
 
 ## Decision
 
-Authorization is declarative and central. Each resource carries an `x-access`
-object; every key is optional and its absence gives the secure default.
+Authorization is declarative and central. Each resource has an `x-access`
+object. Every key is optional. When a key is absent, the secure default
+applies.
 
 | **Key** | **Default** | **Meaning** |
 | --- | --- | --- |
@@ -33,22 +37,28 @@ object; every key is optional and its absence gives the secure default.
 
 ## Rules
 
-- The owner is the creator and is never set by a client.
-- Updates need ownership or a write share. Deletes, visibility changes and
-  share management need ownership.
-- A row is readable by its owner; by anyone if `public`; by any signed-in user
-  if `authenticated`; by holders of a read share if `shared`.
+- The owner is the creator. A client never sets the owner.
+- An update needs ownership or a write share. A delete, a visibility change
+  and share management need ownership.
+- These callers can read a row:
+  - its owner;
+  - anyone, if the row is `public`;
+  - any signed-in user, if the row is `authenticated`;
+  - the holders of a read share, if the row is `shared`.
 - Embedded related rows follow the same rule.
-- Rows the caller cannot read return `404`, never `403`, so their existence is
-  not revealed. A forbidden operation on a readable row returns `403`: changing
-  or deleting it, or linking to it from a row the caller writes.
-- Roles come from `user_role` rows, which only admins manage, and from the
-  configured admin list. Groups never confer roles.
-- Inheritance applies to reads only, to at most three levels.
-- Audited writes and their audit rows commit in one transaction.
-- `audit_log` is append-only: the schema sets `x-append-only: true`, which
-  generates triggers that make every `UPDATE` and `DELETE` on it fail.
+- A row that the caller cannot read returns `404`, never `403`. Thus the
+  response does not show that the row exists.
+- A forbidden operation on a readable row returns `403`. Such operations are:
+  a change, a delete, or a link to the row from a row that the caller writes.
+- Roles come from `user_role` rows and from the configured admin list. Only
+  admins manage `user_role` rows. Groups never give roles.
+- Inheritance applies to reads only, to a maximum of three levels.
+- An audited write and its audit rows commit in one transaction.
+- `audit_log` is append-only. The schema sets `x-append-only: true`, which
+  generates triggers. The triggers make every `UPDATE` and `DELETE` on the
+  table fail.
 
 ## Known limits
 
-- A parent's owner cannot moderate child rows they do not own.
+- The owner of a parent row cannot moderate child rows that the owner does not
+  own.
