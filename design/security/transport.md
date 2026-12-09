@@ -1,57 +1,70 @@
 ---
 style: ste
 summary: >
-  Under `SRS_TRANSPORT=noise`, all traffic after the handshake runs through a Noise channel that authenticates the server by a pinned key, encrypts every request and response, and carries forward secrecy. TLS is not required.
+  The Noise transport: the primitives, the server keys and their fingerprint,
+  the handshake, the encrypted envelope, replay protection, the lifetime of a
+  channel, and strict mode. With it, SRS needs no TLS.
 links: [requests, accounts, lifecycle#server-key-rotation, accounts#login, accounts#resuming-a-login, http-api]
 ---
 
 # Transport
 
-Status: **Implemented** (`src/protocol/noise.ts`, `src/protocol/envelope.ts`,
-`src/server/noise-handshake.ts`, `src/server/noise-route.ts`,
-`src/client/channel.ts`; in Rust `crates/srs-protocol/src/noise.rs`,
+Status: **Implemented** in `src/protocol/noise.ts`, `src/protocol/envelope.ts`,
+`src/server/noise-handshake.ts`, `src/server/noise-route.ts` and
+`src/client/channel.ts`. The Rust files are `crates/srs-protocol/src/noise.rs`,
 `crates/srs-protocol/src/envelope.rs`, `crates/srs-server/src/app.rs` and
-`crates/srs-server/src/channels.rs`).
+`crates/srs-server/src/channels.rs`.
 
 ## Decision
 
-Under `SRS_TRANSPORT=noise`, all traffic after the handshake runs through a
-Noise channel that authenticates the server by a pinned key, encrypts every
-request and response, and carries forward secrecy. TLS is not required.
+Under `SRS_TRANSPORT=noise`, all traffic after the handshake goes through a
+Noise channel. The channel does these things:
+
+- It authenticates the server by a pinned key.
+- It encrypts every request and response.
+- It gives forward secrecy.
+
+TLS is not necessary.
 
 ## Primitives
 
 - Handshake: `Noise_NK_25519_ChaChaPoly_BLAKE2s`.
-- Prologue: the ASCII string `srs-noise-v1` followed by the 32-byte server key
-  fingerprint.
-- Signatures ([Signed requests](requests.md)): Ed25519, verified strictly: `S`
-  must be below the group order, keys and `R` must be canonical encodings, and
-  keys or `R` of small order are refused. The cases in
-  `conformance/protocol/signatures/` pin this for every implementation.
-- X25519 keys of low order are refused (`invalid-key`).
+- Prologue: the ASCII string `srs-noise-v1`, then the 32-byte fingerprint of
+  the server key.
+- Signatures ([Signed requests](requests.md)): Ed25519 with strict
+  verification. `S` must be below the group order. Keys and `R` must be
+  canonical encodings. The verifier refuses keys and `R` of small order. The
+  cases in `conformance/protocol/signatures/` set this rule for every
+  implementation.
+- The server refuses X25519 keys of low order (`invalid-key`).
 - Hashes outside Noise: SHA-256. Key derivation: HKDF-SHA256.
 
 NK is the pattern for a client that knows the server's static key in advance
-and has none of its own. The client's identity is established inside the
-channel by OPAQUE ([Accounts and login](accounts.md)), not by Noise.
+and has no static key of its own. OPAQUE establishes the client's identity
+inside the channel ([Accounts and login](accounts.md)). Noise does not.
 
 ## Server keys
 
-The `init` command creates a server key bundle and prints its fingerprint:
+The `init` command creates a server key bundle and prints its fingerprint. The
+bundle has two keys:
 
 - an X25519 static key for Noise;
-- an Ed25519 signing key, used to sign key rotations ([Server key rotation](lifecycle.md#server-key-rotation))
-  and, optionally, responses.
+- an Ed25519 signing key. It signs key rotations
+  ([Server key rotation](lifecycle.md#server-key-rotation)) and, as an option,
+  responses.
 
-The fingerprint is SHA-256 of `srs-keys-v1 ‖ x25519_public ‖ ed25519_public`,
-written as `srs1:` followed by base32. Clients are configured with it:
-`createSecureClient({ baseUrl, serverKey: "srs1:…" })`. `GET /noise/keys` returns the
-public bundle in the clear as JSON (`version`, `x25519`, `ed25519` in
-base64url, and `fingerprint`); the client accepts it only if it hashes to the pinned
-fingerprint. The bundle is held in the `SRS_SERVER_KEYS` setting as `srs-keys-v1:`
-followed by the base64url of its 64 secret bytes (the X25519 private key, then
-the Ed25519 seed), outside the database like `OPAQUE_SERVER_SETUP`, and backed up
-separately.
+The fingerprint is SHA-256 of `srs-keys-v1 ‖ x25519_public ‖ ed25519_public`.
+It is written as `srs1:`, then base32. Each client gets the fingerprint in its
+settings: `createSecureClient({ baseUrl, serverKey: "srs1:…" })`.
+
+`GET /noise/keys` returns the public bundle in the clear as JSON. The JSON has
+`version`, `x25519` and `ed25519` in base64url, and `fingerprint`. The client
+accepts the bundle only if its hash is the pinned fingerprint.
+
+The `SRS_SERVER_KEYS` setting holds the bundle: `srs-keys-v1:`, then the
+base64url of its 64 secret bytes. The secret bytes are the X25519 private key,
+then the Ed25519 seed. The setting is outside the database, as
+`OPAQUE_SERVER_SETUP` is. Back it up separately.
 
 ## Handshake
 
@@ -61,21 +74,24 @@ POST /noise/handshake   msg1: e, es  ───────►
                         ◄───────  msg2: e, ee ‖ payload { sid }
 ```
 
-- Both messages are sent as raw bytes with content type
-  `application/vnd.srs.noise`. Message 1 carries an empty payload, so it is
-  exactly 48 bytes; message 2 carries the 16-byte `sid` and is 64 bytes.
-- `sid` is 16 random bytes naming the channel. It is not a secret.
+- Both messages go as raw bytes with the content type
+  `application/vnd.srs.noise`.
+- Message 1 has an empty payload, so it is exactly 48 bytes. Message 2 has
+  the 16-byte `sid` and is 64 bytes.
+- `sid` is 16 random bytes that name the channel. It is not a secret.
 - After `msg2`, both sides hold two transport keys, `k_c2s` and `k_s2c`, and
-  the handshake hash `h`. `h` identifies this channel and is bound into login
-  ([Login](accounts.md#login)) and into every signature ([Signed requests](requests.md)).
+  the handshake hash `h`. `h` identifies this channel. Login
+  ([Login](accounts.md#login)) and every signature
+  ([Signed requests](requests.md)) include `h`.
 - A failed handshake returns `400` with no detail.
-- Handshakes are limited to 60 per client address per minute; more get `429`.
-- Channels that are not authenticated by a login within 10 minutes are
-  dropped.
+- The limit is 60 handshakes for each client address in each minute. A
+  handshake over the limit gets `429`.
+- The server drops a channel when no login authenticates it within 10
+  minutes.
 
 ## Envelope
 
-Every later request is `POST /noise` with content type
+Every later request is `POST /noise` with the content type
 `application/vnd.srs.noise` and this body:
 
 ```text
@@ -83,72 +99,87 @@ Every later request is `POST /noise` with content type
 ciphertext = ChaCha20-Poly1305(k_c2s, nonce = n, ad = "SRS1" ‖ sid ‖ n, plaintext)
 ```
 
-The request plaintext is five length-prefixed fields (each a 4-byte
-big-endian length, then the bytes):
+The request plaintext has five length-prefixed fields. Each field is a 4-byte
+big-endian length, then the bytes:
 
 ```text
 method ‖ path_with_query ‖ headers ‖ body ‖ signature
 headers = name ‖ value ‖ name ‖ value …   (each length-prefixed, names lowercase)
 ```
 
-Only `accept`, `content-type` and `x-request-id` are carried; any other header
-is dropped, so nothing such as a bearer token can be smuggled in. `signature`
-is empty before login and 64 bytes after ([Signed requests](requests.md)). Paths are therefore
-hidden from the network.
+- The envelope carries only `accept`, `content-type` and `x-request-id`. The
+  client drops all other headers. Thus nobody can smuggle in a header such as
+  a bearer token.
+- `signature` is empty before login. After login, it is 64 bytes
+  ([Signed requests](requests.md)).
+- The network cannot see the paths.
 
-The server decrypts, checks the counter ([Replay and ordering](transport.md#replay-and-ordering)), and passes an ordinary
-request to the application. The response is:
+The server decrypts the request and checks the counter
+([Replay and ordering](transport.md#replay-and-ordering)). Then it gives an
+ordinary request to the application. The response is:
 
 ```text
 "SRS1" ‖ sid ‖ n ‖ ChaCha20-Poly1305(k_s2c, nonce = n, ad = "SRS1" ‖ sid ‖ n, response)
 ```
 
-using the same `n` as the request, so a response cannot be attached to another
-request or another channel. The response plaintext is four length-prefixed
-fields: the status as three ASCII digits, the headers (`allow`,
-`content-type`, `location`, `retry-after`, `x-request-id` only), the body, and
-the server's response signature, empty unless responses are signed.
+The response uses the same `n` as the request. Thus nobody can attach a
+response to another request or another channel. The response plaintext has
+four length-prefixed fields:
 
-The decrypted request is handed to the same application with its channel
-attached out of band, never as a header. It is rate-limited and logged once,
-under its own path, with the outer request's client address. A request inside a
-channel for a path under `/noise` gets `404`.
+1. the status, as three ASCII digits;
+2. the headers (`allow`, `content-type`, `location`, `retry-after` and
+   `x-request-id` only);
+3. the body;
+4. the server's response signature, which is empty unless the server signs
+   responses.
 
-Noise permits explicit nonces for transports that deliver out of order; this
-is that case. Each key encrypts a given nonce at most once, because a request
-counter is accepted at most once and a response reuses only its own request's
-counter under the other key.
+The server gives the decrypted request to the same application. The channel
+goes with the request out of band, never as a header. The server applies the
+rate limit to the request and logs it once, under its own path, with the
+client address of the outer request. A request inside a channel for a path
+under `/noise` gets `404`.
+
+Noise permits explicit nonces for transports that deliver messages out of
+order, and this transport is such a case. Each key encrypts a given nonce a
+maximum of one time:
+
+- The server accepts each request counter a maximum of one time.
+- A response uses only the counter of its own request, under the other key.
 
 ## Replay and ordering
 
-The server keeps, per channel, the highest counter seen and a 1024-bit window
-of the counters below it, as WireGuard does.
+For each channel, the server keeps the highest counter that it saw. It also
+keeps a 1024-bit window of the counters below it, as WireGuard does.
 
-- A counter already seen, or below the window, is rejected.
-- Counters may arrive out of order within the window, so concurrent requests
+- The server rejects a counter that it saw before, or a counter below the
+  window.
+- Counters can arrive out of order within the window, so concurrent requests
   work.
-- The client increments its counter for every request, including retries. A
-  retry is a new request; whether repeating a write is safe is the
-  application's concern.
-- A replayed counter is answered `409` in the clear without detail, and the
-  client starts a new request. An envelope that is malformed or does not
-  authenticate is answered `400`, and its counter is not used up, so a forged
+- The client increments its counter for every request, also for retries. A
+  retry is a new request. The application decides whether it is safe to
+  repeat a write.
+- The server answers a replayed counter with `409` in the clear, without
+  detail. The client then starts a new request.
+- The server answers `400` to an envelope that is malformed or that does not
+  authenticate. Such an envelope does not use up its counter. Thus a forged
   envelope cannot block a real one.
 
 ## Channel lifetime
 
-- A channel ends after 24 hours, after $2^32$ requests, after its login ends,
+- A channel ends after 24 hours, after $2^32$ requests, when its login ends,
   or when the server restarts. Channel keys and windows live only in memory.
-- The client then runs a new handshake and resumes its login ([Resuming a login](accounts.md#resuming-a-login)) without
-  asking for the password again.
-- An unknown or ended `sid` is answered `401` in the clear. Because this answer
-  is not authenticated, an active attacker can forge it; the only effect is an
-  extra handshake.
+- The client then runs a new handshake and resumes its login
+  ([Resuming a login](accounts.md#resuming-a-login)). It does not ask for the
+  password again.
+- The server answers an unknown or ended `sid` with `401` in the clear. This
+  answer is not authenticated, so an active attacker can forge it. The only
+  effect is an extra handshake.
 
 ## Strict mode
 
-Under `noise`, the server answers every request that is not one of the clear
-routes listed in [HTTP API](../architecture/http-api.md) with `426 Upgrade Required`, whatever it carries,
-including a bearer session id. The client refuses to send anything outside the
-channel. There is no fallback, so an attacker cannot remove the encryption by
-making each side believe the other lacks it.
+Under `noise`, the server answers `426 Upgrade Required` to every request
+that is not one of the clear routes in [HTTP API](../architecture/http-api.md).
+This rule applies whatever the request carries, also a bearer session id. The
+client refuses to send anything outside the channel. There is no fallback.
+Thus an attacker cannot remove the encryption by making each side believe
+that the other side does not have it.

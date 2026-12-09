@@ -1,49 +1,60 @@
 ---
 style: ste
 summary: >
-  SRS runs on a network the operator does not fully trust, possibly without TLS. Clients are configured with the server's key fingerprint ([Server keys](transport.md#server-keys)) before first contact.
+  The threat model of the Noise transport: the deployment it assumes, what the
+  client must trust, the attackers, the properties that must hold against
+  each attacker, and what is outside the model.
 links: [status, transport#server-keys, lifecycle#server-key-rotation, access-control, lifecycle#forgotten-password, roadmap]
 ---
 
 # Threat model
 
-Status: **Implemented**: the Noise transport is built to it, and the attack
-tests check each property ([Status and verification](../delivery/status.md)):
-`conformance/protocol`, `spec/noise-handshake.test.ts`,
-`spec/noise-strict.test.ts` and `spec/authorization-isolation.test.ts`.
+Status: **Implemented**. The Noise transport follows this model, and the
+attack tests check each property
+([Status and verification](../delivery/status.md)): `conformance/protocol`,
+`spec/noise-handshake.test.ts`, `spec/noise-strict.test.ts` and
+`spec/authorization-isolation.test.ts`.
 
 ## Deployment assumed
 
-SRS runs on a network the operator does not fully trust, possibly without TLS.
-Clients are configured with the server's key fingerprint ([Server keys](transport.md#server-keys)) before
-first contact.
+SRS runs on a network that the operator does not fully trust, possibly without
+TLS. Before first contact, each client gets the fingerprint of the server's key
+([Server keys](transport.md#server-keys)).
 
 ## Trust, in short
 
-Security without TLS rests on three things the client must get right. Each
-replaces part of what TLS does.
+Security without TLS depends on three things that the client must get right.
+Each one replaces a part of what TLS does.
 
-1. **The pinned fingerprint.** The client is given the server's fingerprint
-  (`srs1:…`, printed by `init`) by a trusted path before it first connects:
-  built into an app, typed from the operator's screen, read from a QR code. The
-  Noise handshake then proves, from the very first message, registration
-  included, that the other end holds that key. Nothing is trusted on first
-  use. A client that takes the fingerprint from the network instead (the
-  console's *Trust key from server*) is trusting on first use, and an active
-  attacker present at that moment can be the server for it.
-1. **The client code.** The guarantees hold only while genuine client code runs
-  the protocol. Code fetched over the untrusted network can be replaced by an
-  attacker, who then reads the password as it is typed, so client code must
-  arrive by a trusted path ([Outside the model](threat-model.md#outside-the-model)). This is the gap TLS closes
-  for web pages.
-1. **The device.** Malware on the client's device sees what the user sees.
+- **The pinned fingerprint.** `init` prints the server's fingerprint
+  (`srs1:…`). The client gets it by a trusted path before it first connects.
+  For example, the fingerprint is built into an app, typed from the
+  operator's screen, or read from a QR code. From the first message, with
+  registration, the Noise handshake then proves that the other end holds that
+  key. The client trusts nothing on first use.
+- **Trust on first use.** A client that takes the fingerprint from the
+  network instead (the console's *Trust key from server*) trusts on first
+  use. An active attacker who is present at that moment can be the server for
+  that client.
+- **The client code.** The guarantees hold only while genuine client code runs
+  the protocol. An attacker can replace code that comes over the untrusted
+  network, and then read the password as the user types it. Thus client code
+  must arrive by a trusted path
+  ([Outside the model](threat-model.md#outside-the-model)). TLS closes this
+  gap for web pages.
+- **The device.** Malware on the client's device sees what the user sees.
 
-Given those, every later message is encrypted to the pinned server, every
-request after login is signed by the user's key, and a server key can change
-only by a transition signed by the old key ([Server key rotation](lifecycle.md#server-key-rotation)). The
-channel and the signatures are what is proved, not who a person is: anyone
-who can reach the server may register an account. Which accounts may do what
-is access control ([Access control](../architecture/access-control.md)).
+When these three are right, these things are true:
+
+- SRS encrypts every later message to the pinned server.
+- The user's key signs every request after login.
+- A server key can change only by a transition that the old key signs
+  ([Server key rotation](lifecycle.md#server-key-rotation)).
+
+The protocol proves the channel and the signatures. It does not prove who a
+person is: anyone who can reach the server can register an account. Access
+control decides which accounts can do what
+([Access control](../architecture/access-control.md)).
 
 ## Attackers
 
@@ -71,22 +82,23 @@ is access control ([Access control](../architecture/access-control.md)).
 
 ## Outside the model
 
-- **Client code delivered over the untrusted network.** If a browser loads the
-  application's JavaScript over plain HTTP, an active attacker can replace it
-  and read the password as it is typed. No transport protects code that the
-  attacker writes. Under `noise`, client code must arrive by a trusted path: a
-  Bun or Node program, a CLI, a desktop app, a browser extension, or a web app
-  loaded from a trusted origin. Browsers on plain-HTTP pages also lack
-  `crypto.subtle`, so the client uses pure-JS primitives
-  (`@noble/curves`, `@noble/ciphers`, `@noble/hashes`) and
-  `crypto.getRandomValues`.
+- **Client code that comes over the untrusted network.** A browser can load
+  the application's JavaScript over plain HTTP. Then an active attacker can
+  replace the code and read the password as the user types it. No transport
+  protects code that the attacker writes.
+- **Trusted paths for client code.** Under `noise`, client code must arrive by
+  a trusted path. Examples are a Bun or Node program, a CLI, a desktop app, a
+  browser extension, and a web app from a trusted origin.
+- **Plain-HTTP pages.** Browsers on plain-HTTP pages do not have
+  `crypto.subtle`. Thus the client uses pure-JS primitives (`@noble/curves`,
+  `@noble/ciphers`, `@noble/hashes`) and `crypto.getRandomValues`.
 - **A compromised client device.** Malware on the device can use an unlocked
   session.
-- **Traffic analysis.** Sizes and timing of requests are visible.
+- **Traffic analysis.** The sizes and the timing of requests are visible.
 - **Denial of service.** An active attacker can always drop traffic.
-- **Registration before the key is pinned.** Pinning is the trust anchor; a
-  client given a wrong fingerprint talks to whoever holds that key.
-- **A quantum computer.** X25519, Ed25519 and OPAQUE are classical. Someone who
-  records traffic today could decrypt it once a large quantum computer exists,
-  and such a computer could forge signatures. Hybrid post-quantum algorithms
-  are planned for v2.0 ([Roadmap](../delivery/roadmap.md)).
+- **Registration before the client pins the key.** The pinned key is the trust
+  anchor. A client with a wrong fingerprint talks to the holder of that key.
+- **A quantum computer.** X25519, Ed25519 and OPAQUE are classical. Someone
+  who records traffic today can decrypt it when a large quantum computer
+  exists. Such a computer can also forge signatures. Hybrid post-quantum
+  algorithms are planned for v2.0 ([Roadmap](../delivery/roadmap.md)).
