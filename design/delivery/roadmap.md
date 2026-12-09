@@ -1,36 +1,41 @@
 ---
 style: ste
 summary: >
-  Done (`v0.1.0`). Schema loading and derivation, relations, join tables, generated and authored views, deterministic migrations, the JSON:API with filtering, sorting, pagination, sparse fieldsets and includes, OPAQUE registration and login, owner-based access control with visibility, sharing, roles, inheritance and audit, per-resource signed requests in the bearer transport, and the TypeScript client.
+  The live list of all planned work: how to use the roadmap, the release
+  series and their state, and each task with its version, its done-when
+  condition and its state. Add work here before you start it.
 links: [contributing, deployment, transport, accounts, requests, lifecycle, status, accounts#session-certificates, http-api, requests#retention, console, existing-databases, implementation, device, encryption, lifecycle#server-key-rotation]
 ---
 
 # Roadmap
 
-Status: **Implemented** — this is the live list of work.
+Status: **Implemented**. This chapter is the live list of work.
 
 ## How to use this roadmap
 
-- Work is grouped into release series. Each series is a minor version
-  (`v0.3`) and each task in it is a patch version (`v0.3.4`). Versions follow
-  semantic versioning; `v1.0.0` is the Rust release, after it has run in
-  production for thirty days.
-- When a task is done, the `version` in `package.json` is set to the task's
-  version and the commit is tagged with it (`git tag v0.3.4`). The current
-  version is the last task done.
-- Series are released in order, and tasks within a series in order. A task may
-  start when the tasks it depends on are done; dependencies are noted where
-  they are not simply the task before. Work on a later series may be developed
-  alongside an earlier one, but is released after it.
-- Each task has a *done when* condition. A task is done only when that holds,
-  the standard checks pass ([Working on SRS](../governance/contributing.md)), and this chapter is updated: the
-  task's state set to **Done**, and the status lines of the chapters it touched
-  updated.
-- States are **Done**, **Next** (may start now), **Later** (blocked by earlier
-  tasks) and **Open** (needs a design decision first; do not build).
-- New work is added here before it starts, as a task with a version and a
-  done-when condition. Inserting a task renumbers only the unreleased tasks
-  after it.
+- Work is in release series. Each series is a minor version (`v0.3`). Each
+  task in a series is a patch version (`v0.3.4`).
+- Versions follow semantic versioning. `v1.0.0` is the Rust release, after it
+  has run in production for thirty days.
+- When a task is done, set the `version` in `package.json` to the version of
+  the task. Tag the commit with it (`git tag v0.3.4`). The current version is
+  the last task that is done.
+- Release the series in order, and the tasks in a series in order.
+- A task can start when the tasks that it depends on are done. The roadmap
+  notes a dependency when it is not simply the task before.
+- You can develop a later series beside an earlier one. But release it after
+  the earlier one.
+- Each task has a *done when* condition. A task is done only when these
+  conditions are true:
+  - the done-when condition is true;
+  - the standard checks pass ([Working on SRS](../governance/contributing.md));
+  - the state of the task in this chapter is **Done**;
+  - the status lines of the chapters that the task touched are updated.
+- The states are **Done**, **Next** (can start now), **Later** (blocked by
+  earlier tasks) and **Open** (needs a design decision first; do not build).
+- Add new work here before it starts, as a task with a version and a
+  done-when condition. When you insert a task, renumber only the unreleased
+  tasks after it.
 
 | **Series** | **Goal** | **State** |
 | --- | --- | --- |
@@ -51,19 +56,27 @@ Status: **Implemented** — this is the live list of work.
 
 ## v0.1 — Core
 
-Done (`v0.1.0`). Schema loading and derivation, relations, join tables, generated and
-authored views, deterministic migrations, the JSON:API with filtering, sorting,
-pagination, sparse fieldsets and includes, OPAQUE registration and login,
-owner-based access control with visibility, sharing, roles, inheritance and
-audit, per-resource signed requests in the bearer transport, and the
-TypeScript client.
+Done (`v0.1.0`). The series built these parts:
+
+- schema loading and derivation, relations and join tables;
+- generated and authored views, and deterministic migrations;
+- the JSON:API with filtering, sorting, pagination, sparse fieldsets and
+  includes;
+- OPAQUE registration and login;
+- owner-based access control with visibility, sharing, roles, inheritance and
+  audit;
+- per-resource signed requests in the bearer transport;
+- the TypeScript client.
 
 ## v0.2 — Production hardening
 
-Built in `v0.2.0`: request body limit, CORS, security headers, request rate limit,
-proxy-aware client address, request logging with ids, health and readiness
-routes, graceful shutdown, scheduled verified backups, the `backup` command and
-the `restore` command, CI, container image, deployment reference.
+`v0.2.0` built these parts:
+
+- the request body limit, CORS, security headers and the request rate limit;
+- the proxy-aware client address, and request logging with ids;
+- the health and readiness routes, and graceful shutdown;
+- scheduled verified backups, the `backup` command and the `restore` command;
+- CI, the container image and the deployment reference.
 
 | **Version** | **Task** | **Done when** | **State** |
 | --- | --- | --- | --- |
@@ -102,7 +115,8 @@ its attack tests from the list in [Status and verification](status.md) as it goe
 
 ## v0.4 — Schema authoring workflow
 
-Makes adding a resource reliable for people and AI models. Independent of v0.3.
+This series makes it reliable for people and AI models to add a resource. It
+does not depend on v0.3.
 
 | **Version** | **Task** | **Done when** | **State** |
 | --- | --- | --- | --- |
@@ -117,7 +131,8 @@ Makes adding a resource reliable for people and AI models. Independent of v0.3.
 
 ## v0.5 — Conformance suites
 
-Defined in [Implementation plan](../engineering/implementation.md). Protocol fixtures are written during v0.3.
+[Implementation plan](../engineering/implementation.md) defines the suites.
+The protocol fixtures are written during v0.3.
 
 | **Version** | **Task** | **Done when** | **State** |
 | --- | --- | --- | --- |
@@ -146,8 +161,8 @@ Defined in [Implementation plan](../engineering/implementation.md). Protocol fix
 
 ## v0.7 — TypeScript release readiness
 
-Readies the TypeScript server, which the Rust server is checked against. A
-step is done only when its check passes as written.
+This series makes the TypeScript server ready. The Rust server is checked
+against it. A step is done only when its check passes as written.
 
 | **Version** | **Task** | **Done when** | **State** |
 | --- | --- | --- | --- |
@@ -158,8 +173,9 @@ step is done only when its check passes as written.
 
 ## v0.8 — Rust, piece by piece
 
-Order and switching rules in [Implementation plan](../engineering/implementation.md). The TypeScript server
-of v0.7 is the reference every Rust piece is checked against.
+[Implementation plan](../engineering/implementation.md) gives the order and
+the switching rules. Every Rust piece is checked against the TypeScript
+server of v0.7.
 
 | **Version** | **Task** | **Done when** | **State** |
 | --- | --- | --- | --- |
@@ -172,6 +188,7 @@ of v0.7 is the reference every Rust piece is checked against.
 | v0.8.6 | `srs-server` | The Rust binary passes the HTTP suite with no Bun process; released as a static binary. | Done |
 | v0.8.7 | SRS on a device | `crates/srs-server` is a library with `device::Device` as [SRS on a device](../requirements/device.md) specifies: it opens a data folder with the app's schema files, migrates it, creates the owner, and answers requests in process; its tests list, create, read, update and delete rows, reopen the folder, and migrate it to changed schemas. | Done |
 | v0.8.8 | Tauri sample app | `apps/sample` embeds a device store and lists, creates, edits and deletes rows of every resource, checked in headless Chrome; CI builds it as an Android APK. | Done |
+| v0.8.9 | Design book in parts | Each chapter is in `design/<part>/<chapter>.md` with frontmatter, `design/index.md` gives the reading order, `scripts/check-design.ts` passes ([Developer documentation](../governance/documentation.md)), and `scripts/compile-pdf.sh` builds the light and dark PDFs. | Done |
 
 ## v0.9 — Thirty days of Rust in production
 
@@ -183,15 +200,17 @@ of v0.7 is the reference every Rust piece is checked against.
 ## v1.0 — Stable release
 
 `v1.0.0` is the Rust version that ran techstudy.app in production for thirty
-days (v0.9.1). The maintainer tags it on that version: no code changes between
-the two. Projects install SRS from GitHub by its version tag.
+days (v0.9.1). The maintainer tags it on that version, with no code changes
+between the two. Projects install SRS from GitHub by its version tag.
 
-From v1.0.0 on:
-- The wire format is frozen ([Implementation plan](../engineering/implementation.md), D056). A breaking change to the
-  HTTP API, the protocol or the schema keywords needs v2.0.0.
-- A minor version (v1.1.0) adds features without breaking anything. A patch
-  version (v1.0.1) only fixes bugs.
-- Every release has a `CHANGELOG.md` entry and passes every suite on the
+From v1.0.0 on, these rules apply:
+
+- The wire format is frozen
+  ([Implementation plan](../engineering/implementation.md), D056). A breaking
+  change to the HTTP API, the protocol or the schema keywords needs v2.0.0.
+- A minor version (v1.1.0) adds features and breaks nothing. A patch version
+  (v1.0.1) only fixes bugs.
+- Every release has a `CHANGELOG.md` entry. It passes every suite on the
   embedded database and on Turso Cloud (v0.7.0).
 
 ## v1.1 — Pluggable databases
@@ -206,7 +225,8 @@ From v1.0.0 on:
 
 ## v1.2 — JSON:API 1.1 and Dhall schemas
 
-Additions only: clients of the 1.0 API keep working. Starts after v1.0.
+This series only adds things, so clients of the 1.0 API keep working. It
+starts after v1.0.
 
 | **Version** | **Task** | **Done when** | **State** |
 | --- | --- | --- | --- |
@@ -216,8 +236,8 @@ Additions only: clients of the 1.0 API keep working. Starts after v1.0.
 
 ## v1.3 — Encrypted fields
 
-Designed in [Encrypted fields](../security/encryption.md). Starts after v1.0, in Rust; the client side is
-TypeScript.
+[Encrypted fields](../security/encryption.md) gives the design. The series
+starts after v1.0, in Rust. The client side is TypeScript.
 
 | **Version** | **Task** | **Done when** | **State** |
 | --- | --- | --- | --- |
@@ -228,11 +248,11 @@ TypeScript.
 
 ## v2.0 — Post-quantum cryptography
 
-A new wire format, so a major version: `srs-noise-v2`, `srs-cert-v2` and
-`srs-req-v2`. Every change is hybrid: a classical and a post-quantum
-algorithm are combined, so the result is no weaker than today if either one
-is broken. Starts after v1.0, in the Rust protocol crate, with the TypeScript
-client following through WebAssembly.
+This series is a new wire format, so it is a major version: `srs-noise-v2`,
+`srs-cert-v2` and `srs-req-v2`. Every change is hybrid: it combines a
+classical and a post-quantum algorithm. Thus the result is not weaker than
+today if one of the two is broken. The series starts after v1.0, in the Rust
+protocol crate. The TypeScript client follows through WebAssembly.
 
 | **Version** | **Task** | **Done when** | **State** |
 | --- | --- | --- | --- |
