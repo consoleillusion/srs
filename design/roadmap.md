@@ -164,6 +164,8 @@ of v0.7 is the reference every Rust piece is checked against.
 | v0.8.4 | Access decisions | Passes the access suite; `SRS_IMPL_ACCESS=rust`. | Done |
 | v0.8.5 | `srs-store` | Rust owns the database, the embedded file and a remote Turso database chosen by `SRS_DATABASE_URL` and `SRS_DATABASE_TOKEN` as the TypeScript server does (v0.6.2); all suites pass on both. | Done |
 | v0.8.6 | `srs-server` | The Rust binary passes the HTTP suite with no Bun process; released as a static binary. | Done |
+| v0.8.7 | SRS on a device | `crates/srs-server` is a library with `device::Device` as [SRS on a device](#ref-device) specifies: it opens a data folder with the app's schema files, migrates it, creates the owner, and answers requests in process; its tests list, create, read, update and delete rows, reopen the folder, and migrate it to changed schemas. | Done |
+| v0.8.8 | Tauri sample app | `apps/sample` embeds a device store and lists, creates, edits and deletes rows of every resource, checked in headless Chrome; CI builds it as an Android APK. | Done |
 
 ## v0.9 — Thirty days of Rust in production
 

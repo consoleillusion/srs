@@ -37,6 +37,7 @@ cargo test --workspace
 bun run build:server
 SRS_CONFORMANCE_SERVER="$PWD/native/srs.linux-x64" bun test spec/conformance.test.ts -t 'conformance: http'
 SRS_RUST_SERVER="$PWD/native/srs.linux-x64" bun test spec/rust-server.test.ts
+(cd apps/sample && bun install && bun run typecheck && bun run check)
 ```
 
 The TypeScript and Rust servers implement the same book: a behaviour changed

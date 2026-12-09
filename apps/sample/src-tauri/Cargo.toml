@@ -1,0 +1,26 @@
+[package]
+name = "srs-sample"
+version = "0.1.0"
+description = "A sample Tauri 2 app that keeps its data in an embedded SRS store"
+edition = "2021"
+license = "MIT"
+publish = false
+
+# Its own workspace: the app builds apart from the SRS crates.
+[workspace]
+
+[lib]
+name = "srs_sample_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+srs-server = { path = "../../../crates/srs-server", default-features = false }
+tauri = { version = "2", features = [] }
+
+[profile.release]
+lto = true
+strip = "debuginfo"

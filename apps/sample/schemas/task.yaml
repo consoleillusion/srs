@@ -1,0 +1,26 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+title: Task
+type: object
+additionalProperties: false
+description: A to-do item.
+properties:
+  title:
+    description: What to do
+    type: string
+    minLength: 1
+    maxLength: 200
+  done:
+    description: Done
+    type: boolean
+    default: false
+  priority:
+    description: Priority
+    type: string
+    enum: [low, normal, high]
+    default: normal
+  due:
+    description: Due date
+    type: string
+    format: date
+required:
+  - title

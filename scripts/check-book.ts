@@ -5,14 +5,17 @@
  * 1. Every chapter has a `Status:` line saying **Implemented**, **Specified**,
  *    or both.
  * 2. Every repository path the book names in backticks exists: `src/…`,
- *    `spec/…`, `scripts/…`, `conformance/…`, `design/…`, `.github/…`, and
- *    the files at the root. A glob must match at least one file.
- * 3. Every `bun run <script>` names a script in package.json.
+ *    `spec/…`, `scripts/…`, `conformance/…`, `design/…`, `.github/…`,
+ *    `crates/…`, `apps/…`, and the files at the root. A glob must match at
+ *    least one file.
+ * 3. Every `bun run <script>` names a script in package.json, or in the
+ *    package.json of an app under `apps/` that the chapter names.
  * 4. Every `bun src/cli.ts <command>` and `bunx srs <command>` names a command
  *    the CLI has, with flags that command accepts, as its usage text lists
  *    them.
  * 5. Every chapter whose status says **Implemented** names at least one source
- *    file, script or test that exists, so the claim can be checked. Chapters
+ *    file, script or test that exists, in TypeScript or Rust or an app, so the
+ *    claim can be checked. Chapters
  *    about the book itself are exempt.
  *
  * @module
@@ -27,7 +30,7 @@ const designDir = join(root, 'design')
 const ABOUT_THE_BOOK = new Set(['introduction', 'contributing', 'decisions', 'roadmap', 'status', 'goals', 'why', 'stack', 'ref-branding', 'implementation'])
 
 /** Path prefixes that name files in this repository. */
-const REPO_PREFIXES = ['src/', 'spec/', 'scripts/', 'conformance/', 'design/', '.github/', 'templates/']
+const REPO_PREFIXES = ['src/', 'spec/', 'scripts/', 'conformance/', 'design/', '.github/', 'templates/', 'crates/', 'apps/']
 /** Files at the root the book may name. */
 const ROOT_FILES = new Set(['package.json', 'CHANGELOG.md', 'README.md', 'AGENTS.md', 'CLAUDE.md', 'Containerfile', 'tsconfig.json', 'typedoc.json', 'bun.lock', 'compile.sh', '.env.example'])
 
@@ -71,16 +74,22 @@ for (const chapter of chapters) {
     if (!isRepo) continue
     const found = path.includes('*') ? await globMatches(path) : await exists(path)
     if (!found) problem(chapter, `names \`${path}\`, which does not exist`)
-    else if (/^(src|spec|scripts|conformance)\//.test(path)) cited.push(path)
+    else if (/^(src|spec|scripts|conformance|crates|apps)\//.test(path)) cited.push(path)
   }
 
-  // 3 and 4. Commands, in code blocks and inline code.
+  // 3 and 4. Commands, in code blocks and inline code. An app the chapter
+  // names brings its own scripts.
+  const scripts = new Set(Object.keys(pkg.scripts))
+  for (const app of new Set([...text.matchAll(/`(apps\/[a-z0-9-]+)/g)].map(x => x[1]!))) {
+    const file = Bun.file(join(root, app, 'package.json'))
+    if (await file.exists()) for (const name of Object.keys((await file.json()).scripts ?? {})) scripts.add(name)
+  }
   const code = [...text.matchAll(/```[a-z]*\n([\s\S]*?)```/g)].map(x => x[1]!).join('\n') + '\n'
     + [...text.matchAll(/`([^`\n]+)`/g)].map(x => x[1]!).join('\n')
   for (const line of code.split('\n')) {
     const command = line.replace(/#.*$/, '').trim()
     for (const [, script] of command.matchAll(/\bbun run ([a-z][a-z0-9:-]*)/g))
-      if (!pkg.scripts[script!]) problem(chapter, `runs \`bun run ${script}\`, which is not a script in package.json`)
+      if (!scripts.has(script!)) problem(chapter, `runs \`bun run ${script}\`, which is not a script in package.json`)
     const cliCall = command.match(/\b(?:bun src\/cli\.ts|bunx srs)(?: --)? ([a-z][a-z-]*)(.*)$/)
     if (cliCall) {
       const [, name, rest] = cliCall

@@ -198,7 +198,8 @@ and says so. On Linux on
 x86-64 it is a static binary, which needs the musl target
 (`rustup target add x86_64-unknown-linux-musl`) and musl's C compiler,
 `musl-gcc` (the `musl-tools` package). The program uses the mimalloc
-allocator, since musl's own is slow for a server. The HTTP cases run against
+allocator, since musl's own is slow for a server; it is the crate's default
+`mimalloc` feature, which an app embedding the library turns off. The HTTP cases run against
 it when `SRS_CONFORMANCE_SERVER` names it:
 
 ```bash
@@ -227,7 +228,31 @@ On Linux it runs the server and the load on different cores.
 `cargo test --workspace` runs the Rust tests, including
 `crates/srs-protocol/tests/conformance.rs`, which runs every case in
 `conformance/protocol/` against the Rust protocol and fails if any case is
-not built or does not pass.
+not built or does not pass, and `crates/srs-server/tests/device.rs`, which
+checks the device store ([SRS on a device](#ref-device)).
+
+### The sample app
+`apps/sample` is its own Cargo workspace and Bun package, outside the root
+ones. Its check needs Chrome and, on Linux, the webview's libraries (the
+`libwebkit2gtk-4.1-dev`, `librsvg2-dev` and `libayatana-appindicator3-dev`
+packages):
+
+```bash
+cd apps/sample
+bun install
+bun run typecheck
+bun run check                                   # the screens in headless Chrome
+cargo build --manifest-path src-tauri/Cargo.toml # the desktop app
+bun tauri dev                                    # run it in a window
+```
+
+`bun run check` builds the screens into `dist/`, starts `bridge/` on a fresh
+data folder, and drives the screens in headless Chrome (`CHROME` names
+another Chrome); it restarts the bridge to check the data is kept. The Android
+build needs the Android SDK and NDK, so CI makes it: the `sample-android` job
+runs `bun tauri android init`, `bun tauri icon app-icon.png` and
+`bun tauri android build --debug --apk`, and keeps the APK as the run's
+`srs-sample-android` artifact.
 
 ### Against Turso Cloud
 `bun run test:remote` runs the conformance suites (protocol, schema, query,

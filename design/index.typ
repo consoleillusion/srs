@@ -241,4 +241,5 @@
 #chapter("ref-deployment")
 #chapter("ref-development")
 #chapter("ref-console")
+#chapter("ref-device")
 #chapter("ref-branding")

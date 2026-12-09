@@ -1,5 +1,7 @@
 [workspace]
 members = ["crates/*"]
+# The sample app and its test bridge are workspaces of their own.
+exclude = ["apps"]
 resolver = "2"
 
 [workspace.package]

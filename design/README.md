@@ -25,7 +25,7 @@ the PDF.
 | III. Security | `threat-model`, `transport`, `accounts`, `requests`, `lifecycle`, `encryption` |
 | IV. Delivery | `operations`, `implementation`, `roadmap` |
 | V. Working on SRS | `contributing`, `layout`, `decisions`, `status` |
-| VI. Reference | `ref-schema`, `ref-data-model`, `ref-api`, `ref-auth`, `ref-deployment`, `ref-development`, `ref-console`, `ref-branding` |
+| VI. Reference | `ref-schema`, `ref-data-model`, `ref-api`, `ref-auth`, `ref-deployment`, `ref-development`, `ref-console`, `ref-device`, `ref-branding` |
 
 Contributors and agents: start with [AGENTS.md](../AGENTS.md). The generated
 API reference is written to `doc/` by `bun run docs`.

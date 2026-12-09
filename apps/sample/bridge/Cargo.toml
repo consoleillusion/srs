@@ -1,0 +1,16 @@
+[package]
+name = "srs-sample-bridge"
+version = "0.1.0"
+description = "Serves the sample app's screens to a browser, with the device store behind them, for testing without a webview"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[workspace]
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+srs-server = { path = "../../../crates/srs-server", default-features = false }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "fs"] }

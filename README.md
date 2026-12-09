@@ -43,6 +43,7 @@ and readable only according to its access rules.
 - **Accountable records**: approvals, inspections, timesheets, logs — each change signed by the person who made it.
 - **Devices and AI agents**, each with its own account and every action attributable.
 - **Published datasets** that anyone can read and only editors change.
+- **Phone and desktop apps with no server**: the Rust server as a library inside the app, its database on the device; `apps/sample` is a Tauri app that builds for Android.
 - **An API over an existing SQLite database**: `bun src/cli.ts import shop.db` writes its schemas, keeping its keys, and `--data` copies its rows.
 
 The design book's first chapter, _Why SRS_, covers these and what SRS is not for.
@@ -124,7 +125,9 @@ logging, metrics, backups), the browser console and a protocol conformance
 suite, importing existing databases, a frozen wire format, and the test
 suites on Turso Cloud. In Rust: the protocol, the schema engine, queries,
 access decisions, storage, and the server itself as one static binary
-(`bun run build:server`) that passes the HTTP suite with no Bun process.
+(`bun run build:server`) that passes the HTTP suite with no Bun process, and
+the same server as a library an app embeds, with a Tauri sample app that
+builds for Android.
 Next: serving techstudy.app with that binary. `v1.0.0` is the Rust binary
 once it has run techstudy.app in production for thirty days; pluggable
 databases follow. The [design book](design/README.md) has the roadmap.

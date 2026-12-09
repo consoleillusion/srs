@@ -6,6 +6,20 @@ done-when condition. Versions follow semantic versioning; from v1.0.0 a
 breaking change to the HTTP API, the protocol or the schema keywords needs a
 new major version.
 
+## v0.8.8: Tauri sample app
+
+`apps/sample`, a Tauri 2 app with a device store inside: it lists, creates,
+edits and deletes notes and tasks, with forms built from the schemas. Its
+screens are checked in headless Chrome through a test bridge, the Linux
+desktop app is built, and CI builds the Android app as a debug-signed APK.
+
+## v0.8.7: SRS on a device
+
+`crates/srs-server` is also a library. `device::Device` opens a data folder
+with an app's schema files, migrates it on every open, creates the one owner,
+and answers the app's requests in process, with no port and no login. The
+`mimalloc` allocator is now a default feature, so an app can leave it out.
+
 ## v0.8.6: srs-server
 
 The server in Rust (`crates/srs-server`): one program, `srs`, with the system
