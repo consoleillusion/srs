@@ -1,6 +1,8 @@
 /**
  * Build the Rust server (`crates/srs-server`) in release mode and copy the
- * `srs` program to `native/`, named for this platform and architecture.
+ * `srs` program to `native/`, named for this platform and architecture. The
+ * console page's script is bundled first, into `native/console-app.js`, so
+ * the program carries it.
  * On Linux on x86-64 it is a static binary (musl), which runs on any Linux
  * with no other files.
  *
@@ -13,6 +15,9 @@ import { copyFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 const root = join(import.meta.dir, '..')
+mkdirSync(join(root, 'native'), { recursive: true })
+const { buildConsole } = await import('../src/console/serve.ts')
+await Bun.write(join(root, 'native', 'console-app.js'), await buildConsole())
 const linux = process.platform === 'linux' && process.arch === 'x64'
 const target = linux ? ['--target', 'x86_64-unknown-linux-musl'] : []
 const build =

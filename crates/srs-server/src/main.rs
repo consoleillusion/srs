@@ -8,6 +8,7 @@ mod backup;
 mod bearer;
 mod channels;
 mod commands;
+mod console;
 mod db;
 mod error;
 mod http;
@@ -45,6 +46,11 @@ const USAGE: &str = "srs: JSON Schema in, JSON:API server out
 
   srs restore <file> [--force]
       Replace the database (DB_PATH) with a verified backup. Needs the server stopped.
+
+  srs console [--port 5735] [--host 127.0.0.1]
+      Serve a browser page for using a server: connect with its fingerprint,
+      register, log in, and list, create, update and delete resources. Use
+      --host 0.0.0.0 to open it from another machine.
 
   srs rotate-keys [--days 30]
       Create a new server key bundle and a transition statement signed by the
@@ -121,6 +127,7 @@ struct Args {
     from: Option<String>,
     file: Option<String>,
     no_upload: bool,
+    host: Option<String>,
 }
 
 fn parse(args: &[String], command: &str) -> Result<Args, String> {
@@ -137,6 +144,7 @@ fn parse(args: &[String], command: &str) -> Result<Args, String> {
         from: None,
         file: None,
         no_upload: false,
+        host: None,
     };
     let mut i = 0;
     while i < args.len() {
@@ -166,6 +174,8 @@ fn parse(args: &[String], command: &str) -> Result<Args, String> {
             out.from = Some(take("from")?);
         } else if arg == "--file" || arg.starts_with("--file=") {
             out.file = Some(take("file")?);
+        } else if arg == "--host" || arg.starts_with("--host=") {
+            out.host = Some(take("host")?);
         } else if arg == "--no-upload" {
             out.no_upload = true;
         } else if arg == "--out" || arg.starts_with("--out=") {
@@ -239,6 +249,16 @@ fn run(command: &str, rest: &[String]) -> Result<(), String> {
             }
         }
         "health" => commands::health(),
+        "console" => {
+            let port = match &args.port {
+                Some(p) => Some(
+                    p.parse::<u16>()
+                        .map_err(|_| format!("--port must be a port number, got \"{p}\""))?,
+                ),
+                None => None,
+            };
+            runtime()?.block_on(console::serve(port, args.host.clone()))
+        }
         "publish" => {
             let Some(database) = args.positionals.first() else {
                 return Err("Give publish the Turso database name, e.g. `srs publish techstudy --owner paul --data documents`".into());

@@ -32,8 +32,8 @@ The Rust server (`crates/srs-server`) is the same server as one program,
 x86-64 as `srs-<version>-linux-x86_64`, a static binary; `bun run
 build:server` builds it from the repository. It reads the same settings and
 `.env` file, and has the `init`, `serve`, `migrate`, `backup`, `restore`,
-`rotate-keys`, `verify-signatures`, `import`, `publish` and `health`
-commands:
+`rotate-keys`, `verify-signatures`, `import`, `publish`, `console` and
+`health` commands:
 
 ```bash
 mkdir schemas                  # one JSON Schema file per table, e.g. schemas/note.yaml
@@ -53,8 +53,8 @@ podman run -p 5734:5734 --userns=keep-id \
 ```
 
 Its `init` writes the same `.srs` folder as `bunx srs init`, so a project can
-move between the two. `console` and the serverless handler are only in the
-TypeScript package.
+move between the two. The serverless handler is only in the TypeScript
+package.
 
 ## One process per database
 The database file is locked by the process that opens it. A second process on

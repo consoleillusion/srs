@@ -1,7 +1,8 @@
 /**
  * The Rust server program (`crates/srs-server`) as a separate process: the
  * bearer transport, metrics, scheduled backups, `backup`, `restore`,
- * `migrate`, `verify-signatures`, `rotate-keys`, `import` and `publish`. The HTTP suite covers
+ * `migrate`, `verify-signatures`, `rotate-keys`, `import`, `publish` and
+ * `console`, the last in headless Chrome when one is installed. The HTTP suite covers
  * the Noise transport (`spec/conformance.test.ts` with
  * `SRS_CONFORMANCE_SERVER`). Runs when `SRS_RUST_SERVER` names the program,
  * as in CI after `bun run build:server`; skips otherwise.
@@ -15,6 +16,7 @@ import { createResourceServerClient, createSecureClient, memoryStorage } from '.
 import { loadSchemas } from '../src/db/load-schemas.ts'
 import { openDatabase } from '../src/db/open.ts'
 import { createServerApp } from '../src/server/start.ts'
+import { chromium } from 'playwright-core'
 import { writeShopDatabase } from './fixtures/shop-db.ts'
 import { writeTursoDatabase } from './fixtures/turso-db.ts'
 
@@ -26,6 +28,9 @@ const run =
     return { out, err, code }
   }
 const freePort = () => 20_000 + Math.floor(Math.random() * 20_000)
+const chrome =
+  [process.env.CHROME_PATH, '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser']
+    .find(x => x && existsSync(x))
 const serve =
   async (cwd: string, env: Record<string, string>) => {
     const port = freePort()
@@ -300,4 +305,57 @@ describe.skipIf(!program)('Rust server program', () => {
       await rm(at, { recursive: true, force: true })
     }
   })
+
+  // Page functions run in the browser.
+  type Page = { querySelector: (s: string) => { textContent: string | null } | null, querySelectorAll: (s: string) => { length: number } }
+
+  test.skipIf(!chrome)('serves the console page, which uses the server from a real browser', async () => {
+    const consolePort = freePort()
+    const page = Bun.spawn([program!, 'console', '--port', String(consolePort)], { cwd: dir, env: { PATH: process.env.PATH ?? '' }, stdout: 'pipe', stderr: 'pipe' })
+    const { child, url } = await serve(dir, { ...keys, SRS_CORS_ORIGINS: `http://127.0.0.1:${consolePort}`, DB_PATH: 'console.db' })
+    const browser = await chromium.launch({ executablePath: chrome, args: ['--no-sandbox'] })
+    try {
+      const tab = await browser.newPage()
+      const errors: string[] = []
+      tab.on('pageerror', e => errors.push(String(e)))
+      tab.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
+      await tab.goto(`http://127.0.0.1:${consolePort}/?pin=${fingerprint}&server=${url}`)
+      const logged = () => tab.$$eval('#log div', d => d.length)
+      const step =
+        async (action: () => Promise<unknown>) => {
+          const before = await logged()
+          await action()
+          await tab.waitForFunction(n => (globalThis as unknown as { document: Page }).document.querySelectorAll('#log div').length > n, before, { timeout: 30_000 })
+          return tab.textContent('#response-status')
+        }
+      const status = (pattern: string) =>
+        tab.waitForFunction(p => new RegExp(p).test((globalThis as unknown as { document: Page }).document.querySelector('#account-status')!.textContent!), pattern, { timeout: 30_000 })
+
+      await step(() => tab.click('#connect'))
+      expect(await tab.textContent('#server-status')).toContain('Connected')
+      await tab.fill('#username', 'browser')
+      await tab.fill('#password', 'correct horse battery staple')
+      await tab.click('#register')
+      await status('Logged in')
+      await tab.selectOption('#resource', 'note')
+      await tab.fill('#body', JSON.stringify({ data: { type: 'note', attributes: { title: 'from a browser' } } }))
+      expect(await step(() => tab.click('#create'))).toBe('201')
+      await tab.fill('#body', JSON.stringify({ data: { type: 'note', attributes: { title: 'edited in a browser' } } }))
+      expect(await step(() => tab.click('#update'))).toBe('200')
+      expect(await step(() => tab.click('#list'))).toBe('200')
+      expect(await tab.textContent('#response')).toContain('edited in a browser')
+      expect(await step(() => tab.click('#delete'))).toBe('204')
+      await tab.click('#logout')
+      await status('Logged out')
+      await tab.fill('#password', 'correct horse battery staple')
+      await tab.click('#login')
+      await status('Logged in')
+      expect(errors).toEqual([])
+    } finally {
+      await browser.close()
+      await stop(child)
+      page.kill()
+      await page.exited
+    }
+  }, 120_000)
 })

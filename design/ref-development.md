@@ -190,8 +190,11 @@ through the Rust remote client.
 `spec/native-schema.test.ts` and `spec/native-query.test.ts` compare the two
 implementations.
 
-`bun run build:server` builds the Rust server (`crates/srs-server`) and copies
-the `srs` program into `native/` as `srs.<platform>-<arch>`. On Linux on
+`bun run build:server` bundles the console page's script into
+`native/console-app.js`, builds the Rust server (`crates/srs-server`), which
+embeds it, and copies the `srs` program into `native/` as
+`srs.<platform>-<arch>`. A program built by `cargo` alone has no console page
+and says so. On Linux on
 x86-64 it is a static binary, which needs the musl target
 (`rustup target add x86_64-unknown-linux-musl`). The HTTP cases run against
 it when `SRS_CONFORMANCE_SERVER` names it:
@@ -204,8 +207,8 @@ SRS_RUST_SERVER="$PWD/native/srs.linux-x64" bun test spec/rust-server.test.ts
 ```
 
 `spec/rust-server.test.ts` runs the program's bearer transport, metrics,
-backups, `import`, `publish` and other commands; it skips unless
-`SRS_RUST_SERVER` names it.
+backups, `import`, `publish`, the console page in headless Chrome, and the
+other commands; it skips unless `SRS_RUST_SERVER` names it.
 
 `bun run build:wasm` builds the protocol as WebAssembly into `wasm/`, and
 `spec/protocol-wasm.test.ts` runs every protocol case through it
