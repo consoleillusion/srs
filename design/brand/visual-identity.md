@@ -71,13 +71,18 @@ The PDF has a light mode and a dark mode. `design/index.typ` uses these
 colours. Text colours have a contrast of 4.5:1 or more on the page and on the
 code background.
 
+The accent is a muted, desaturated forest green. Links use it, and so do the
+lines and borders of diagrams. It has a contrast of 4.5:1 or more on the page.
+Against the body text, it has 3:1 or more, so a reader can see a link without
+an underline.
+
 | **Use** | **Light** | **Dark** |
 | --- | --- | --- |
 | Page | `#f1f1f1` | `#111111` |
 | Text | `#1c1814` | `#ece6d8` |
 | Quiet text | `#5f5a55` | `#a6a6a6` |
 | Logotype | `#6b6b6b` | `#a6a6a6` |
-| Links | `#7a2e1d` | `#e8a48f` |
+| Links (the accent) | `#4a7259` | `#658a72` |
 | Code background | `#e9e4da` | `#1f1d1a` |
 | Rules and table lines | `#cfcac2` | `#3a3733` |
 | Code keywords | `#6e3589` | `#c792ea` |

@@ -21,7 +21,7 @@
 #let muted = if dark { rgb("#a6a6a6") } else { rgb("#5f5a55") }
 #let stroke-colour = if dark { rgb("#3a3733") } else { rgb("#cfcac2") }
 #let code-fill = if dark { rgb("#1f1d1a") } else { rgb("#e9e4da") }
-#let link-colour = if dark { rgb("#e8a48f") } else { rgb("#7a2e1d") }
+#let link-colour = if dark { rgb("#658a72") } else { rgb("#4a7259") }
 #let page-fill = if dark { rgb("#111111") } else { rgb("#f1f1f1") }
 #let logo-colour = if dark { rgb("#a6a6a6") } else { rgb("#6b6b6b") }
 #let part-fade = if dark { 5% } else { 10% }
