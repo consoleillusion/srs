@@ -48,6 +48,7 @@
     "build:native": "bun scripts/build-native.ts",
     "build:server": "bun scripts/build-server.ts",
     "bench": "bun scripts/bench.ts",
+    "bench:book": "bun scripts/bench-chapter.ts",
     "build:wasm": "bun scripts/build-wasm.ts"
   },
   "dependencies": {

@@ -260,7 +260,9 @@ one seeded database:
 It loads the bearer transport with `oha` (`cargo install oha`). It times the
 Noise transport through the secure client. It writes the medians to
 `bench-results.md`, which is not committed. On Linux, it runs the server and
-the load on different cores.
+the load on different cores. `bun run bench:book` turns `bench-results.md` into
+the generated chapter [Benchmark results](../benchmark/results.md), which is
+not a source of truth.
 
 `bun run build:wasm` builds the protocol as WebAssembly into `wasm/`.
 `spec/protocol-wasm.test.ts` runs every protocol case through it.

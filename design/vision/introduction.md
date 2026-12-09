@@ -1,8 +1,9 @@
 ---
 style: ste
 summary: >
-  What SRS is, and how to read this book: the book is the source of truth, the
-  status markers, the writing conventions and the parts. Read it first.
+  What SRS is, and how to read this book: the book is the source of truth
+  (except the generated benchmark part), the status markers, the writing
+  conventions and the parts. Read it first.
 links: [status, decisions, roadmap, contributing, documentation, why]
 ---
 
@@ -19,7 +20,8 @@ without TLS.
 ## This book is the source of truth
 
 This book decides what SRS is, how SRS must behave, how we build it and what
-we do next. Maintainers, contributors and AI agents all read it. It must be
+we do next. The only exception is the benchmark part, which is generated and
+is not a source of truth. Maintainers, contributors and AI agents all read it. It must be
 complete enough that each of them can start the next task without other
 context.
 
@@ -58,7 +60,7 @@ layouts are in bytes.
 
 ## How the book is organised
 
-The book has nine parts. The order of the chapters is in `design/index.md`.
+The book has ten parts. The order of the chapters is in `design/index.md`.
 
 - **vision**: the problem that SRS solves and its uses ([Why SRS](why.md)),
   this introduction and the goals.
@@ -75,6 +77,8 @@ The book has nine parts. The order of the chapters is in `design/index.md`.
 - **brand**: the visual identity and the content style.
 - **governance**: the contributor rules, the decision log and the rules for
   this book.
+- **benchmark**: generated benchmark results. This part is **not a source of
+  truth**. It records one run on one machine.
 
 If you must decide whether to use SRS, read [Why SRS](why.md). If you are new
 to the code, read the vision, engineering and governance parts first. Then

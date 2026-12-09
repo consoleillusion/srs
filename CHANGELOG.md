@@ -6,6 +6,13 @@ done-when condition. Versions follow semantic versioning; from v1.0.0 a
 breaking change to the HTTP API, the protocol or the schema keywords needs a
 new major version.
 
+## v0.8.10: Benchmark part
+
+`bun run bench:book` writes `design/benchmark/results.md` from the output of
+`bun run bench`. The chapter is Part X of the book, and it is marked as
+generated and not a source of truth. `bench-results.md` also records the
+machine.
+
 ## v0.8.9: Design book in parts
 
 The design book follows the rules in `design/governance/documentation.md`.

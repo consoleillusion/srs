@@ -14,6 +14,7 @@
  * cores, the server runs on core 0 and the load on core 1, so they do not
  * compete. Prints the median of the runs.
  */
+import { machine } from './bench-chapter.ts'
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync, cpSync } from 'node:fs'
 import { availableParallelism, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -159,4 +160,4 @@ for (const label of labels) {
 }
 const report = table.join('\n')
 console.log(report)
-writeFileSync(join(root, 'bench-results.md'), `Median of ${runs} runs, ${seconds} s of load each, ${availableParallelism()} cores.\n\n${report}\n`)
+writeFileSync(join(root, 'bench-results.md'), `Median of ${runs} runs, ${seconds} s of load each, ${availableParallelism()} cores.\n\n${machine()}\n\n${report}\n`)

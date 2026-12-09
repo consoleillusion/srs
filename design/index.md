@@ -35,3 +35,4 @@
 - governance/contributing.md
 - governance/decisions.md
 - governance/documentation.md
+- benchmark/results.md

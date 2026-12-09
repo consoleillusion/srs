@@ -37,7 +37,7 @@ src/
   index.ts         public library exports
 scripts/           `bun run try`, test-remote.ts, check-package.ts, check-book.ts,
                    check-design.ts, compile-pdf.sh, build-native.ts,
-                   build-wasm.ts, build-server.ts, bench.ts,
+                   build-wasm.ts, build-server.ts, bench.ts, bench-chapter.ts,
                    container-dirs/ for Containerfile.rust, and
                    conformance-case.ts for writing new cases
 spec/              end-to-end tests through the app, and the browser test
@@ -92,4 +92,6 @@ these files.
 | `scripts/check-book.ts` | Checks that the paths, scripts and commands the book names exist |
 
 The parts are `vision`, `requirements`, `architecture`, `security`,
-`engineering`, `delivery`, `operations`, `brand` and `governance`.
+`engineering`, `delivery`, `operations`, `brand`, `governance` and
+`benchmark`. `scripts/bench-chapter.ts` generates the `benchmark` part, which
+is not a source of truth.
