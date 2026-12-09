@@ -25,6 +25,34 @@ The book's chapter _SRS on a device_ describes the library underneath.
 
 `bun run check` tests the screens in headless Chrome instead.
 
+## Make a desktop installer
+
+Tauri makes installers only for the system it runs on. Build on Windows for
+Windows, on macOS for macOS, and on Linux for Linux.
+
+1. Do the steps in *Run it on your computer* above.
+2. On Windows, install the Microsoft C++ Build Tools (the "Desktop development
+   with C++" workload). Windows 10 and 11 already have WebView2.
+3. On macOS, install the Xcode command line tools: `xcode-select --install`.
+4. In this folder, run `bun tauri build`.
+5. Find the installers in `src-tauri/target/release/bundle/`.
+
+| System | Installers | Folder under `bundle/` |
+| --- | --- | --- |
+| Windows | `.msi` and setup `.exe` | `msi/`, `nsis/` |
+| macOS | `.app` and `.dmg` | `macos/`, `dmg/` |
+| Linux | `.deb`, `.rpm` and `.AppImage` | `deb/`, `rpm/`, `appimage/` |
+
+To make only one kind, name it: for example `bun tauri build --bundles deb`.
+The first Windows build and the first AppImage build download their tools.
+
+These installers are not signed. Windows SmartScreen and macOS Gatekeeper
+then warn the person who opens them. For a few people you trust, that is
+acceptable: on Windows, choose *More info*, then *Run anyway*; on macOS,
+right-click the app and choose *Open*. To give the app to the public, sign it
+with a code-signing certificate for Windows, and with an Apple Developer ID for
+macOS. The Tauri documentation explains both.
+
 ## Put it on an Android phone
 
 The easy way uses the APK that CI builds on every push:

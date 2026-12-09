@@ -301,6 +301,7 @@ bun run typecheck
 bun run check                                   # the screens in headless Chrome
 cargo build --manifest-path src-tauri/Cargo.toml # the desktop app
 bun tauri dev                                    # run it in a window
+bun tauri build                                  # installers for this system
 ```
 
 `bun run check` does these steps:
@@ -310,7 +311,10 @@ bun tauri dev                                    # run it in a window
 3. It drives the screens in headless Chrome.
 4. It restarts the bridge and checks that the data is still there.
 
-`CHROME` names another Chrome. The Android build needs the Android SDK and
+`CHROME` names another Chrome. `bun tauri build` makes the installers for
+the system that it runs on, in `src-tauri/target/release/bundle/`.
+`apps/sample/README.md` lists them for each system, and tells you about
+signing. The Android build needs the Android SDK and
 NDK, so CI makes it. The `sample-android` job runs `bun tauri android init`,
 `bun tauri icon app-icon.png` and `bun tauri android build --debug --apk`. It
 keeps the APK as the `srs-sample-android` artifact of the run.
